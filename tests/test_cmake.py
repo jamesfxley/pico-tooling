@@ -407,6 +407,56 @@ def test_a_plain_parent_fetches_the_pinned_chain_once(repos):
     assert not (deps / "alpha-src/infra/cmake").exists()
 
 
+def house_context_lines(done):
+    assert done.returncode == 0, done.stdout + done.stderr
+    return [row for row in done.stdout.splitlines() if "house: context " in row]
+
+
+def test_a_family_configure_registers_the_family_roots_house_once(repos):
+    root = application(repos, "app-house-context", lib1=repos["alpha"])
+    lines = house_context_lines(configure(root))
+    assert len(lines) == 1, lines
+    # The root is spelled through the family's cmake directory; compare real paths.
+    named = re.search(r" at ([^\s;]+)", lines[0])
+    assert named, lines[0]
+    assert Path(named.group(1)).resolve() == (root / "infra/house").resolve()
+
+
+def house_only_parent(repos, name, version):
+    """Scaffold a parent that selects its own House copy before the family loads."""
+    house = make_house_source(repos["base"] / f"{name}-house")
+    revision = git(house, "rev-parse", "HEAD")
+    root = repos["base"] / name
+    root.mkdir(exist_ok=True)
+    (root / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.26)\n"
+        f'include("{house.as_posix()}/cxx/cmake/house.cmake")\n'
+        f'house_cxx_context("{house.as_posix()}" "{revision}" "{version}")\n'
+        f'include("{ROOT.as_posix()}/cmake/pico_family.cmake")\n'
+        "project(parent LANGUAGES NONE)\n"
+        "get_property(selected GLOBAL PROPERTY HOUSE_CXX_ROOT)\n"
+        'message(STATUS "selected=${selected}")\n',
+    )
+    return root, house
+
+
+def test_a_house_only_parent_of_an_incompatible_version_stops_the_family(repos):
+    root, _ = house_only_parent(repos, "parent-incompatible", "0.5.0")
+    done = configure(root)
+    text = " ".join((done.stdout + done.stderr).split())
+    assert done.returncode != 0, text
+    assert " pins version 0.4.5 " in text
+    assert "this build selected version 0.5.0" in text
+
+
+def test_a_house_only_parent_of_a_compatible_version_is_reused(repos):
+    root, house = house_only_parent(repos, "parent-compatible", "0.4.9")
+    done = configure(root)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"selected={house.as_posix()}" in done.stdout
+    assert len(house_context_lines(done)) == 1, done.stdout
+
+
 def context_line(done):
     assert done.returncode == 0, done.stdout + done.stderr
     lines = [row for row in done.stdout.splitlines() if "pico family: context " in row]

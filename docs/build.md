@@ -6,7 +6,14 @@ defines the shared terms. Read [usage-guide.md](usage-guide.md) for CMake
 helper signatures. Include `cmake/pico_family_bootstrap.cmake` before
 `project()`, call `pico_family_bootstrap`, then initialise the SDK after
 `project()`. Libraries declare product pins with `pico_family_dependency` in
-`CMakeLists.txt`, before `pico_family_make_available` populates them.
+`CMakeLists.txt`, before `pico_family_make_available` populates them. The
+family file registers its House copy as the build's House context, so a family
+build and a House-only library share one context and one dependency registry;
+`pico_family_dependency`, `pico_family_make_available` and
+`pico_family_propagate_install` forward to House's helpers. A parent's House
+context wins; otherwise the family uses its own `house/` submodule, and a
+pico-tooling copy without that submodule fetches the pinned House revision
+once. A House copy the family selects must be the pinned release.
 
 Run `python3 dev.py build` to configure, clean-build and test enabled trees.
 Firmware uses `PICO_SDK_PATH` and the `board` matrix axis. House's built-in

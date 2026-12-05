@@ -48,8 +48,15 @@ products configured under one context install separate packages that
 `find_package` accepts or refuses by their own versions. The family requires
 CMake 3.26 or later, because `$<BUILD_LOCAL_INTERFACE:>`, which keeps SDK
 libraries out of an export, was added in 3.26; `pico_family_bootstrap` refuses
-an older CMake and names the reason. The module validates its own arguments and
-calls no private House helper. Its public entry points are
+an older CMake and names the reason. When the family module first loads it
+registers its House copy through the generated `cmake/house_bootstrap.cmake`, so
+a build holds one House context: a parent's House context wins, and House checks
+the pinned House version against it. `pico_family_dependency`,
+`pico_family_make_available` and `pico_family_propagate_install` forward to
+House's `house_cxx_dependency`, `house_cxx_make_available` and
+`house_cxx_propagate_install`, so the family shares House's dependency registry
+and takes its messages and argument refusals. The module calls no private House
+helper. Its public entry points are
 `pico_family_bootstrap`, `pico_family_init_sdk`, `pico_family_dependency`,
 `pico_family_make_available`, `pico_family_sdk_link_libraries`,
 `pico_family_sdk_config_snippet`, `pico_family_require_lwipopts_target`,

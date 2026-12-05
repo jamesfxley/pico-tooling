@@ -61,8 +61,11 @@ function(_pico_family_context PICO_FAMILY_ROOT_DIR PICO_FAMILY_REVISION
     endif()
 endfunction()
 
-# This file is the selected context's copy, so its House pin is the build's.
-include("${CMAKE_CURRENT_LIST_DIR}/../house/cxx/cmake/house.cmake")
+# Register this checkout's House copy as the build's House context. The first
+# registration wins: a parent's House context is reused, and House checks this
+# checkout's pinned version against it. The family helpers below forward to
+# House's, so one build shares one House context and one dependency registry.
+include("${CMAKE_CURRENT_LIST_DIR}/house_bootstrap.cmake")
 
 # The family validates its helper arguments without private House calls.
 macro(_pico_family_check_arguments PICO_FAMILY_CA_PREFIX PICO_FAMILY_CA_CALL)
@@ -200,74 +203,40 @@ macro(pico_family_init_sdk PICO_FAMILY_FIRMWARE)
     endif()
 endmacro()
 
-# Declare one pinned product dependency. The library declares every direct pin
-# in CMakeLists.txt, then calls pico_family_make_available(), so its
-# own pins win over its dependencies' pins. FetchContent's first declaration
-# wins; a later different pin is reported, never silently used.
-# FETCHCONTENT_SOURCE_DIR_<NAME> is the explicit override; siblings are never
-# discovered. Product fetches skip submodules: the build reuses one context.
+# Declare one pinned product dependency through house_cxx_dependency, so the
+# family and House-only libraries share one dependency registry. The library
+# declares every direct pin in CMakeLists.txt, then calls
+# pico_family_make_available(), so its own pins win over its dependencies'
+# pins. The first declaration of a name wins, whatever its letter case; a later
+# different pin is reported, never silently used. REPOSITORY and REVISION (a
+# full commit object ID) are required. FETCHCONTENT_SOURCE_DIR_<NAME> is the
+# explicit override; siblings are never discovered. Fetches skip submodules.
 function(pico_family_dependency PICO_FAMILY_DEP_NAME)
-    cmake_parse_arguments(PICO_FAMILY_DEP "" "REPOSITORY;REVISION" "" ${ARGN})
-    _pico_family_check_arguments(PICO_FAMILY_DEP
-        "pico_family_dependency(${PICO_FAMILY_DEP_NAME})")
-    if(NOT PICO_FAMILY_DEP_REPOSITORY OR NOT PICO_FAMILY_DEP_REVISION)
-        message(FATAL_ERROR "pico_family_dependency(${PICO_FAMILY_DEP_NAME}): "
-            "REPOSITORY and REVISION are required")
-    endif()
-    # CMake regular expressions have no repetition counts; check the length.
-    string(LENGTH "${PICO_FAMILY_DEP_REVISION}" length)
-    if(NOT PICO_FAMILY_DEP_REVISION MATCHES "^[0-9a-f]+$"
-       OR NOT (length EQUAL 40 OR length EQUAL 64))
-        message(FATAL_ERROR "pico_family_dependency(${PICO_FAMILY_DEP_NAME}): "
-            "REVISION must be a full commit object ID, got "
-            "'${PICO_FAMILY_DEP_REVISION}'")
-    endif()
-    cmake_policy(GET CMP0097 PICO_FAMILY_SUBMODULE_POLICY)
-    if(NOT PICO_FAMILY_SUBMODULE_POLICY STREQUAL "NEW")
-        message(FATAL_ERROR "pico_family_dependency requires policy CMP0097 NEW "
-            "(cmake_minimum_required 3.16 or later) so GIT_SUBMODULES \"\" "
-            "fetches no submodules")
-    endif()
-    set(key "PICO_FAMILY_DECLARED_${PICO_FAMILY_DEP_NAME}")
-    get_property(declared GLOBAL PROPERTY "${key}")
-    if(declared)
-        list(GET declared 0 revision)
-        list(GET declared 1 owner)
-        if(NOT revision STREQUAL PICO_FAMILY_DEP_REVISION)
-            message(STATUS "pico family: ${PICO_FAMILY_DEP_NAME} selected "
-                "${revision} from ${owner}; ${PROJECT_NAME} pins "
-                "${PICO_FAMILY_DEP_REVISION}, which is not used")
-        endif()
-
-        return()
-    endif()
-    set_property(GLOBAL PROPERTY "${key}"
-        "${PICO_FAMILY_DEP_REVISION};${PROJECT_NAME}")
-    string(TOUPPER "${PICO_FAMILY_DEP_NAME}" upper)
-    set(override "${FETCHCONTENT_SOURCE_DIR_${upper}}")
-    if(override)
-        _pico_family_describe_override("${override}" description)
-        message(STATUS "pico family: ${PICO_FAMILY_DEP_NAME} override "
-            "${override} at ${description}; ${PROJECT_NAME} pins "
-            "${PICO_FAMILY_DEP_REVISION}")
-    else()
-        message(STATUS "pico family: ${PICO_FAMILY_DEP_NAME} pinned "
-            "${PICO_FAMILY_DEP_REVISION} by ${PROJECT_NAME}")
-    endif()
-    include(FetchContent)
-    FetchContent_Declare(${PICO_FAMILY_DEP_NAME}
-        GIT_REPOSITORY "${PICO_FAMILY_DEP_REPOSITORY}"
-        GIT_TAG "${PICO_FAMILY_DEP_REVISION}"
-        GIT_SUBMODULES "")
+    house_cxx_dependency(${PICO_FAMILY_DEP_NAME} ${ARGN})
 endfunction()
 
 # The revision a directory is at and its state: clean, dirty (uncommitted
-# changes) or unversioned (not a Git checkout, so no revision).
+# changes) or unversioned (no revision). A directory is versioned only when it
+# is the top level of its own Git working tree; a copy inside another
+# repository is unversioned, because that repository's revision says nothing
+# about the copy.
 function(_pico_family_directory_state PICO_FAMILY_DIR PICO_FAMILY_REV_OUT
         PICO_FAMILY_STATE_OUT)
-    execute_process(COMMAND git -C "${PICO_FAMILY_DIR}" rev-parse HEAD
-        OUTPUT_VARIABLE revision OUTPUT_STRIP_TRAILING_WHITESPACE
+    execute_process(COMMAND git -C "${PICO_FAMILY_DIR}" rev-parse --show-toplevel
+        OUTPUT_VARIABLE top OUTPUT_STRIP_TRAILING_WHITESPACE
         RESULT_VARIABLE failed ERROR_QUIET)
+    if(NOT failed)
+        get_filename_component(top_real "${top}" REALPATH)
+        get_filename_component(dir_real "${PICO_FAMILY_DIR}" REALPATH)
+        if(NOT top_real STREQUAL dir_real)
+            set(failed TRUE)
+        endif()
+    endif()
+    if(NOT failed)
+        execute_process(COMMAND git -C "${PICO_FAMILY_DIR}" rev-parse HEAD
+            OUTPUT_VARIABLE revision OUTPUT_STRIP_TRAILING_WHITESPACE
+            RESULT_VARIABLE failed ERROR_QUIET)
+    endif()
     if(failed)
         set(${PICO_FAMILY_REV_OUT} "" PARENT_SCOPE)
         set(${PICO_FAMILY_STATE_OUT} "unversioned" PARENT_SCOPE)
@@ -294,10 +263,11 @@ function(_pico_family_describe_override PICO_FAMILY_DIR PICO_FAMILY_OUT)
     endif()
 endfunction()
 
-# Populate the dependencies declared by the library.
+# Populate the dependencies declared by the library through
+# house_cxx_make_available. A macro, so <name>_SOURCE_DIR is visible to the
+# caller. No names given is an error.
 macro(pico_family_make_available)
-    include(FetchContent)
-    FetchContent_MakeAvailable(${ARGN})
+    house_cxx_make_available(${ARGN})
 endmacro()
 
 # Link SDK libraries within this build, excluding them from both exports.
@@ -407,19 +377,11 @@ macro(pico_family_require_lwipopts_target PICO_FAMILY_LIBRARY)
 endmacro()
 
 # Installing a library installs the dependencies its export names (IR-6).
-macro(pico_family_propagate_install PICO_FAMILY_PREFIX)
-    set(PICO_FAMILY_PI_DEPS ${ARGN})
-    if(NOT PICO_FAMILY_PI_DEPS)
-        message(FATAL_ERROR "pico_family_propagate_install(${PICO_FAMILY_PREFIX}): "
-            "no dependency prefixes given")
-    endif()
-    if(${PICO_FAMILY_PREFIX}_ENABLE_INSTALL)
-        foreach(PICO_FAMILY_PI_DEP IN LISTS PICO_FAMILY_PI_DEPS)
-            set(${PICO_FAMILY_PI_DEP}_ENABLE_INSTALL ON CACHE BOOL
-                "Generate install/export rules" FORCE)
-        endforeach()
-    endif()
-endmacro()
+# Forwards to house_cxx_propagate_install; each prefix names a dependency's
+# <PREFIX>_ENABLE_INSTALL option.
+function(pico_family_propagate_install PICO_FAMILY_PREFIX)
+    house_cxx_propagate_install(${PICO_FAMILY_PREFIX} ${ARGN})
+endfunction()
 
 # Declare <PREFIX>_<NAME> as a cached string restricted to named values.
 # An invalid value, including an empty one, fails naming the allowed set.
