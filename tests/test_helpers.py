@@ -12,7 +12,7 @@ import subprocess
 
 import pytest
 
-from tests.conftest import ROOT
+from tests.conftest import ROOT, commit, git
 
 MODULE = ROOT / "cmake/pico_family.cmake"
 PROJECT = """\
@@ -169,7 +169,7 @@ def test_propagate_install_forces_dependency_install_only_when_the_library_insta
         "pico_family_propagate_install(LIB)\n",
     )
     assert status != 0, text
-    assert "pico_family_propagate_install(LIB): no dependency prefixes given" in text
+    assert "house_cxx_propagate_install(LIB): no dependency prefixes given" in text
 
 
 def firmware(tmp_path, call, *arguments, environment=None, **sdk):
@@ -336,3 +336,76 @@ def test_the_family_requires_cmake_3_26_naming_the_reason(tmp_path):
         tmp_path, "set(CMAKE_VERSION 3.26.0)\npico_family_bootstrap(APP)\n",
     )
     assert status == 0, text
+
+
+FIRST_PIN = "a" * 40
+SECOND_PIN = "b" * 40
+
+
+def test_a_family_dependency_and_a_house_dependency_share_one_registry(tmp_path):
+    # Names are case-insensitive, as in FetchContent, so the second declaration
+    # finds the first although it spells the name differently.
+    declare = (
+        'pico_family_dependency(Alpha REPOSITORY "https://example.invalid/a.git"\n'
+        f"    REVISION {FIRST_PIN})\n"
+        'house_cxx_dependency(ALPHA REPOSITORY "https://example.invalid/a.git"\n'
+        f"    REVISION {SECOND_PIN})\n"
+        "get_property(registered GLOBAL PROPERTY HOUSE_CXX_DECLARED_alpha)\n"
+        'message(STATUS "registered=[${registered}]")\n'
+    )
+    status, text, _ = configure(tmp_path, after=declare)
+    assert status == 0, text
+    assert (
+        f"ALPHA selected {FIRST_PIN} from helper; helper pins {SECOND_PIN}, "
+        "which is not used" in text
+    )
+    assert f"registered=[{FIRST_PIN};helper]" in text
+    assert text.count("alpha pinned") + text.count("ALPHA pinned") == 0
+    assert text.count(" pinned ") == 1
+
+
+def test_make_available_leaves_the_source_directory_visible_to_the_caller(tmp_path):
+    # A function wrapper would keep <name>_SOURCE_DIR in its own scope. The
+    # project has another name: project() caches <project>_SOURCE_DIR itself.
+    local = tmp_path / "local beta"
+    local.mkdir()
+    (local / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.26)\nproject(beta_fixture LANGUAGES NONE)\n",
+    )
+    populate = (
+        'pico_family_dependency(beta REPOSITORY "https://example.invalid/b.git"\n'
+        f"    REVISION {FIRST_PIN})\n"
+        "pico_family_make_available(beta)\n"
+        'message(STATUS "beta source=[${beta_SOURCE_DIR}]")\n'
+    )
+    status, text, _ = configure(
+        tmp_path, "", populate, f"-DFETCHCONTENT_SOURCE_DIR_BETA={local.as_posix()}",
+    )
+    assert status == 0, text
+    assert f"beta source=[{local.as_posix()}]" in text
+
+
+def test_make_available_with_no_names_fails(tmp_path):
+    status, text, _ = configure(tmp_path, after="pico_family_make_available()\n")
+    assert status != 0, text
+    assert "house_cxx_make_available: no dependency names given" in text
+
+
+def test_a_directory_inside_another_repository_is_unversioned(tmp_path):
+    outer = tmp_path / "outer"
+    inner = outer / "inner"
+    inner.mkdir(parents=True)
+    git(outer, "init", "--quiet", "--initial-branch=main")
+    (inner / "file.txt").write_text("content\n")
+    head = commit(outer, "fixture: add a repository")
+    probe = (
+        '_pico_family_directory_state("{path}" revision state)\n'
+        'message(STATUS "{label} state=${{state}} revision=[${{revision}}]")\n'
+    )
+    status, text, _ = configure(
+        tmp_path, after=probe.format(path=inner.as_posix(), label="inner")
+        + probe.format(path=outer.as_posix(), label="outer"),
+    )
+    assert status == 0, text
+    assert "inner state=unversioned revision=[]" in text
+    assert f"outer state=clean revision=[{head}]" in text

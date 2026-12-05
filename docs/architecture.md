@@ -8,11 +8,14 @@ Repository rows override family rows with the same identity. Modules import
 directly from the pin.
 
 `pico_tooling/metadata.py` validates budget and infrastructure inputs.
-`render.py` and `sync.py` generate only the pin-bearing CMake bootstrap;
-`gate_files.py` compares it. `gate_freshness.py` checks the online release
-channel. `report.py` reports infrastructure adoption from committed local
-repositories. Product dependency declarations belong in library
-`CMakeLists.txt` files.
+`render.py` and `sync.py` generate a library's pin-bearing CMake bootstrap;
+`gate_files.py` compares it. In pico-tooling itself, House's `dev.py sync`
+generates `cmake/house_bootstrap.cmake`, which `cmake/pico_family.cmake`
+includes to register its House copy as the build's House context; the three
+dependency helpers there forward to House's. `gate_freshness.py` checks the
+online release channel. `report.py` reports infrastructure adoption from
+committed local repositories. Product dependency declarations belong in
+library `CMakeLists.txt` files.
 
 `agents/AGENTS.md` routes library work to House and family guides. The root
 `AGENTS.md` routes work on pico-tooling itself. Tests own synthetic
