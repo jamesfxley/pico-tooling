@@ -30,6 +30,16 @@ pico_family_init_sdk(${{{prefix}_BUILD_FIRMWARE}})
 set_property(GLOBAL APPEND PROPERTY PICO_TEST_POPULATED {name})
 add_library({name} INTERFACE)
 """
+# The House release this checkout pins, as the generated bootstrap names it.
+HOUSE_PIN = re.search(
+    r'set\(HOUSE_CXX_PIN_VERSION "(\d+)\.(\d+)\.(\d+)"\)',
+    (ROOT / "cmake" / "house_bootstrap.cmake").read_text(),
+)
+if HOUSE_PIN is None:
+    raise RuntimeError("cmake/house_bootstrap.cmake sets no HOUSE_CXX_PIN_VERSION")
+HOUSE_MAJOR, HOUSE_MINOR, HOUSE_PATCH = (int(part) for part in HOUSE_PIN.groups())
+HOUSE_PIN_VERSION = f"{HOUSE_MAJOR}.{HOUSE_MINOR}.{HOUSE_PATCH}"
+
 APPLICATION = PRODUCT.replace(
     "add_library({name} INTERFACE)\n",
     """get_property(imports GLOBAL PROPERTY FAKE_SDK_IMPORTS)
@@ -441,16 +451,19 @@ def house_only_parent(repos, name, version):
 
 
 def test_a_house_only_parent_of_an_incompatible_version_stops_the_family(repos):
-    root, _ = house_only_parent(repos, "parent-incompatible", "0.5.0")
+    # Below 1.0 a minor release starts a new line; from 1.0 a major release does.
+    later = f"0.{HOUSE_MINOR + 1}.0" if HOUSE_MAJOR == 0 else f"{HOUSE_MAJOR + 1}.0.0"
+    root, _ = house_only_parent(repos, "parent-incompatible", later)
     done = configure(root)
     text = " ".join((done.stdout + done.stderr).split())
     assert done.returncode != 0, text
-    assert " pins version 0.4.5 " in text
-    assert "this build selected version 0.5.0" in text
+    assert f" pins version {HOUSE_PIN_VERSION} " in text
+    assert f"this build selected version {later}" in text
 
 
 def test_a_house_only_parent_of_a_compatible_version_is_reused(repos):
-    root, house = house_only_parent(repos, "parent-compatible", "0.4.9")
+    later = f"{HOUSE_MAJOR}.{HOUSE_MINOR}.{HOUSE_PATCH + 1}"
+    root, house = house_only_parent(repos, "parent-compatible", later)
     done = configure(root)
     assert done.returncode == 0, done.stdout + done.stderr
     assert f"selected={house.as_posix()}" in done.stdout
