@@ -23,7 +23,8 @@ Firmware uses `PICO_SDK_PATH` and the `board` matrix axis. House's built-in
 job per lint instance, leaving out trees the library lacks: `all` and
 `sanitize` under AddressSanitizer, `sanitize` again under ThreadSanitizer,
 `firmware` and `fuzz`. It prepares with `dev.py build --configure-only`;
-`firmware` prepares with `dev.py build` and `dev.py gate build-warnings`.
+the family's `firmware` row prepares with `dev.py build --tree firmware`, and
+its `build` row runs two cells (AR-2).
 
 `python3 dev.py sync` renders House's fixed-path copies, devcontainer and
 workflow. `python3 -m infra.pico_tooling sync` writes only the generated CMake

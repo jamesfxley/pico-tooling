@@ -17,7 +17,11 @@ require rows declare. The family's build and lint job containers run without a
 seccomp filter: ThreadSanitizer needs `personality(ADDR_NO_RANDOMIZE)`, which
 Docker's default filter refuses, and a job container starts before checkout, so
 it cannot load `.devcontainer/seccomp.json`. CI therefore does not test that
-filter (AR-9).
+filter (AR-9). The family's build row runs two cells, Debug with `address` and
+Release with `thread`: the host tree takes no sanitizer flags and the sanitize
+tree always builds Debug (House AR-22), so these two give every distinct test
+run. The family's firmware row prepares by building the firmware tree alone;
+for the default board, the build row's gates check that tree's warnings.
 
 **AR-3** — The freshness gate compares the infra pin with the highest `vX.Y.Z`
 release tag, comparing the numbers of the version and not their text. A release
@@ -338,6 +342,10 @@ modules, including the gates, may import House and are not covered.
   `test_family_sanitizer_jobs_run_without_a_seccomp_filter`;
   inherited build and lint jobs run unconfined and other jobs keep the default
   filter.
+- `test_family.py`:
+  `test_family_build_and_firmware_rows_skip_repeated_work`;
+  inherited build jobs run the two distinct cells and the firmware job builds
+  only the firmware tree.
 
 ### AR-3 verification
 

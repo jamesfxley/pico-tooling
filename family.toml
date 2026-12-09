@@ -38,9 +38,13 @@ group = "online"
 schedule = "weekly"
 
 # ThreadSanitizer cannot run under Docker's default seccomp filter (AR-2).
+# Two cells give every distinct test run (AR-2).
 [[ci.require]]
 group = "build"
-matrix = { build_type = ["Debug", "Release"], sanitize = ["address", "thread"] }
+matrix = { include = [
+  { build_type = "Debug", sanitize = "address" },
+  { build_type = "Release", sanitize = "thread" },
+] }
 container_options = "--security-opt seccomp=unconfined"
 
 # One lint job per tree; House leaves out cells for trees a library lacks.
@@ -59,7 +63,7 @@ prepare = ["python3 dev.py build --configure-only"]
 [[ci.require]]
 group = "firmware"
 matrix = { board = ["pico2_w"] }
-prepare = ["python3 dev.py build", "python3 dev.py gate build-warnings"]
+prepare = ["python3 dev.py build --tree firmware"]
 
 [sync]
 files = [".clang-format", ".clang-tidy", ".clangd", ".editorconfig", ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/defect.yml", ".github/pull_request_template.md", ".github/workflows/ci.yml", ".devcontainer/devcontainer.json", "dev.py"]
