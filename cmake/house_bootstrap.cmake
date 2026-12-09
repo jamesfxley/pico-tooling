@@ -5,8 +5,8 @@
 # A parent's root is not read for its version: house_cxx_context compares the
 # pinned version with the parent's selected one.
 set(HOUSE_CXX_PIN_REPOSITORY "https://github.com/jamesfxley/house.git")
-set(HOUSE_CXX_PIN_REVISION "d9af379c369de790f8b9f8ab83022acecf1f6d39")
-set(HOUSE_CXX_PIN_VERSION "0.4.6")
+set(HOUSE_CXX_PIN_REVISION "e40844fe9f7a694c506e96d51cdc30bbb5d9ab00")
+set(HOUSE_CXX_PIN_VERSION "0.4.10")
 get_property(_house_cxx_root GLOBAL PROPERTY HOUSE_CXX_ROOT)
 set(_house_cxx_chosen FALSE)
 if(NOT _house_cxx_root)

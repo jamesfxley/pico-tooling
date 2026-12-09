@@ -7,6 +7,7 @@ import sys
 import tomllib
 
 from pico_tooling import __version__
+from pico_tooling.profiles import DEFAULT_BOARD
 from pico_tooling.render import version
 from tests.conftest import dev, family, run, scaffold
 
@@ -64,8 +65,11 @@ def test_real_family_layers_work_without_adapters(tmp_path, infra_source):
     ]}
     assert {"name": "Prepare lint input 1",
             "run": "python3 dev.py build --configure-only"} in lint["steps"]
-    assert "Prepare firmware input 2" in workflow
-    assert "python3 dev.py gate build-warnings" in workflow
+    firmware = workflow_model(root)["jobs"]["check_firmware"]
+    assert [step["run"] for step in firmware["steps"]
+            if step.get("name", "").startswith("Prepare firmware input")] == [
+        "python3 dev.py build --tree firmware",
+    ]
     with (root / "house.toml").open("a") as stream:
         stream.write('\n[[ci.require]]\ngroup="lint"\nprepare=["python3 local.py"]\n')
     assert dev(root, "sync").returncode == 0
@@ -146,3 +150,20 @@ def test_family_sanitizer_jobs_run_without_a_seccomp_filter(library):
         if name in sanitizer_jobs:
             expected = "--security-opt seccomp=unconfined --user 0"
         assert job["container"]["options"] == expected, name
+
+
+def test_family_build_and_firmware_rows_skip_repeated_work(library):
+    # Two build cells give every distinct test run, and the firmware job
+    # builds only the firmware tree (AR-2).
+    jobs = workflow_model(library)["jobs"]
+    assert jobs["check_build"]["strategy"]["matrix"] == {"include": [
+        {"build_type": "Debug", "sanitize": "address"},
+        {"build_type": "Release", "sanitize": "thread"},
+    ]}
+    firmware = jobs["check_firmware"]
+    runs = [step["run"] for step in firmware["steps"] if "run" in step]
+    assert "python3 dev.py build --tree firmware" in runs
+    assert "python3 dev.py build" not in runs
+    assert "python3 dev.py gate build-warnings" not in runs
+    # The build jobs check firmware warnings only for the default board.
+    assert firmware["env"]["HOUSE_MATRIX_BOARD"] == DEFAULT_BOARD
