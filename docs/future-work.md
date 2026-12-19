@@ -88,3 +88,67 @@ non-breaking under
 ### Affected repositories
 
 pico-tooling.
+
+## FW-4 — Qualified requirement IDs in device tests
+
+### What is absent
+
+`pico_family::device_test::Run::check` accepts only an unqualified
+requirement ID, `[A-Z][A-Z0-9]*-[0-9]+` (AR-16). A case that verifies a
+requirement another package owns cannot name it in the form EN-02.8 requires,
+`<package>:<ID>`; the run reports it as a case that does not start with a
+requirement ID and fails.
+
+### Why it is not built
+
+A library whose device test checks a dependency's requirement can cite its own
+requirement for the adapter's half instead, so no device run is blocked.
+pico-http's device test cites its own AR-5 and AR-6 this way.
+
+### What would have to be true to build it
+
+`is_requirement` accepts an ID prefixed with a package's declared name and a
+colon, AR-16 states the wider form, and the DeviceTest host tests cover a
+qualified ID, an unqualified ID and a malformed prefix.
+
+### Version cost
+
+Accepting more IDs leaves every passing run passing, so the change is
+non-breaking under
+[EN-06.1](../house/standard/engineering/06-release-and-versioning.md).
+
+### Affected repositories
+
+pico-tooling. A library may then cite a dependency's requirement in a device
+case directly; pico-http is the first that would.
+
+## FW-5 — Debug firmware trees
+
+### What is absent
+
+The firmware tree always configures with `-DCMAKE_BUILD_TYPE=Release`
+(`pico_tooling/profiles.py`). House places a tree's own arguments after those
+from `BUILD_TYPE` and `BUILD_ARGS`, so neither changes it, and
+`dev.py build --tree firmware` cannot build a Debug image. A measurement that is
+compiled only into Debug images, such as pico-http's lock-hold sampler, needs a
+CMake configure outside `dev.py`.
+
+### Why it is not built
+
+CI and the footprint budgets need only Release images, and a direct CMake
+configure builds a Debug image when one is wanted.
+
+### What would have to be true to build it
+
+The firmware profile takes its build type from `BUILD_TYPE` and keeps Release
+when it is unset, the footprint gates still measure Release
+images, and the build guide names the setting.
+
+### Version cost
+
+Release stays the default, so the change is non-breaking under
+[EN-06.1](../house/standard/engineering/06-release-and-versioning.md).
+
+### Affected repositories
+
+pico-tooling.

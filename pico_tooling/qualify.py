@@ -536,8 +536,9 @@ class Qualifier:
     def googletest(self):
         house = self.pins.source / "house/cxx/cmake/house.cmake"
         text = self.system.read(house) or ""
-        url = re.search(r"URL (https://\S+)", text)
-        digest = re.search(r"URL_HASH SHA256=(\w+)", text)
+        # House declares the pin only as these two private variables.
+        url = re.search(r"set\(_HOUSE_CXX_GTEST_URL (https://[^\s)]+)\)", text)
+        digest = re.search(r"set\(_HOUSE_CXX_GTEST_SHA256 ([0-9a-f]{64})\)", text)
         self.facts["googletest"] = {
             "url": url.group(1) if url else None,
             "sha256": digest.group(1) if digest else None,
