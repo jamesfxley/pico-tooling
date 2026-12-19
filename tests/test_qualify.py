@@ -490,8 +490,11 @@ def test_googletest_needs_network_offline_without_failing(tmp_path):
     assert code == 0, text
     assert statuses(report)["googletest"] == "needs-network"
     assert re.search(r"^needs    googletest:", text, re.MULTILINE)
-    assert report["facts"]["googletest"]["url"].startswith("https://github.com/google")
-    assert len(report["facts"]["googletest"]["sha256"]) == 64
+    assert re.fullmatch(
+        r"https://github\.com/google/googletest/archive/refs/tags/v[0-9.]+\.zip",
+        report["facts"]["googletest"]["url"],
+    )
+    assert re.fullmatch(r"[0-9a-f]{64}", report["facts"]["googletest"]["sha256"])
 
 
 def test_googletest_runs_when_networked_and_names_a_failure(tmp_path):
