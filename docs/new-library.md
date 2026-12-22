@@ -21,6 +21,7 @@ the umbrella target `<name>::core` and header
 ([CXX-13.1](../house/standard/cxx/13-repository-layout.md)), and version
 constants bound to `project(VERSION)` with their test `tests/<name>_test.cpp`
 (CXX-13.5). Here `<name>` is the CMake name, `pico_drv8833` for `pico-drv8833`.
+The scaffold formats the sources, so it needs House's pinned `clang-format`.
 
 The library's choices are a short list:
 
