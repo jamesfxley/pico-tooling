@@ -14,6 +14,12 @@ SEARCH = (
 )
 
 
+M33_FLAGS = (
+    "-mcpu=cortex-m33", "-mthumb", "-march=armv8-m.main+fp+dsp",
+    "-mfloat-abi=softfp",
+)
+
+
 class Compiler:
     """The fake compiler records invocations and returns a fixed search list."""
 
@@ -78,8 +84,8 @@ def test_the_board_comes_from_the_matrix_then_the_environment_then_the_default(
     [
         ("pico", ["-mcpu=cortex-m0plus", "-mthumb"]),
         ("pico_w", ["-mcpu=cortex-m0plus", "-mthumb"]),
-        ("pico2", ["-mcpu=cortex-m33", "-mthumb", "-march=armv8-m.main+fp+dsp"]),
-        ("pico2_w", ["-mcpu=cortex-m33", "-mthumb", "-march=armv8-m.main+fp+dsp"]),
+        ("pico2", list(M33_FLAGS)),
+        ("pico2_w", list(M33_FLAGS)),
     ],
 )
 def test_clang_tidy_gets_the_system_includes_of_the_boards_multilib(board, flags):

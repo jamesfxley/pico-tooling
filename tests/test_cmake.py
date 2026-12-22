@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from pico_tooling import profiles
 from tests.conftest import (
     ROOT,
     STANDARD_URL,
@@ -892,6 +893,28 @@ def test_a_real_sdk_device_test_marks_a_dirty_source(repos):
         "ninja", "-t", "commands", "devdirty_device_tests", cwd=root / "build",
     ).stdout
     assert "PICO_FAMILY_DEVICE_TEST_DIRTY=1" in commands
+
+
+@pytest.mark.real_sdk
+def test_the_tidy_includes_are_those_of_a_real_pico2_w_builds_multilib(repos):
+    sdk = real_sdk()
+    root = device_test_library(repos, "devmultilib")
+    done = configure(root, "-GNinja", f"-DPICO_SDK_PATH={sdk}", "-DPICO_BOARD=pico2_w")
+    assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
+    commands = run(
+        "ninja", "-t", "commands", "devmultilib_device_tests", cwd=root / "build",
+    ).stdout.splitlines()
+    [command] = [line for line in commands if line.endswith("/device.cpp")]
+    flags = [word for word in command.split() if word.startswith("-m")]
+    assert "-mfloat-abi=softfp" in flags, flags
+    said = run(
+        profiles.COMPILER, "-std=c++20", *flags, "-x", "c++", "-E", "-v",
+        os.devnull, cwd=root,
+    ).stderr
+    real = profiles.SEARCH_LIST.search(said)[1].split()
+    assert profiles.system_includes("pico2_w") == [
+        f"--extra-arg=-isystem{directory}" for directory in real
+    ]
 
 
 @pytest.mark.parametrize(

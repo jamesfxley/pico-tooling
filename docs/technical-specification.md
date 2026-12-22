@@ -27,6 +27,8 @@ Release with `thread`: the host tree takes no sanitizer flags and the sanitize
 tree always builds Debug (House AR-22), so these two give every distinct test
 run. The family's firmware row prepares by building the firmware tree alone;
 for the default board, the build row's gates check that tree's warnings.
+For a listed board, the firmware tree gives clang-tidy the system include
+directories of the multilib that a build for that board uses.
 
 **AR-3** — The freshness gate compares the infra pin with the highest `vX.Y.Z`
 release tag, comparing the numbers of the version and not their text. A release
@@ -363,6 +365,14 @@ modules, including the gates, may import House and are not covered.
   `test_family_sanitizer_jobs_run_without_a_seccomp_filter`;
   inherited build and lint jobs run unconfined and other jobs keep the default
   filter.
+- `test_tree_profiles.py`:
+  `test_clang_tidy_gets_the_system_includes_of_the_boards_multilib`;
+  each listed board's flags reach the compiler that is asked for the
+  directories.
+- `test_cmake.py`:
+  `test_the_tidy_includes_are_those_of_a_real_pico2_w_builds_multilib`;
+  with a real SDK, the directories for `pico2_w` equal those that the flags of a
+  real compile command select; skips without the SDK.
 - `test_family.py`:
   `test_family_build_and_firmware_rows_skip_repeated_work`;
   inherited build jobs run the two distinct cells and the firmware job builds
