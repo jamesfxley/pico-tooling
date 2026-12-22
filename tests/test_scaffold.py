@@ -129,42 +129,65 @@ def test_a_name_of_a_template_file_is_refused(tmp_path, infra_source):
     )
     assert refused.returncode == 2, refused.stdout + refused.stderr
     assert "name value is a file of the C++ template" in refused.stderr
+    assert not (tmp_path / "value").exists()
+
+
+def replace_once(path, pattern, new):
+    text, count = re.subn(pattern, lambda _: new, path.read_text(), flags=re.DOTALL)
+    assert count == 1, pattern
+    path.write_text(text)
 
 
 @pytest.mark.real_sdk
-def test_the_guides_firmware_steps_pass_the_consumer_gate(tmp_path, infra_source):
-    # The new-library guide's snippets, applied as written, pass its gates.
+def test_the_guides_snippets_pass_every_check(tmp_path, infra_source):
+    # The new-library guide's snippets for firmware, examples and refused boards,
+    # with the platform that the refused board needs, pass the whole local check.
     sdk = os.environ.get("PICO_FAMILY_TEST_SDK")
     if not sdk:
         pytest.skip("PICO_FAMILY_TEST_SDK names no Pico SDK")
     root = scaffold(infra_source, tmp_path / "firmware library", name="pico-new")
     guide = (infra_source / "docs/new-library.md").read_text()
-    section = guide.split("## Firmware builds\n")[1].split("\n## ")[0]
-    section = section.replace("<name>", "pico_new").replace("<PREFIX>", "PICO_NEW")
-    blocks = re.findall(r"```(?:cmake|toml)\n(.*?)```", section, re.DOTALL)
-    top, modes, consumer = blocks
+    guide = guide.replace("<name>", "pico_new").replace("<PREFIX>", "PICO_NEW")
+
+    def snippets(heading):
+        section = guide.split(f"## {heading}\n")[1].split("\n## ")[0]
+        return re.findall(r"```(?:cmake|toml)\n(.*?)```", section, re.DOTALL)
+
+    top, modes, consumer = snippets("Firmware builds")
+    (examples,) = snippets("Examples")
+    case, board = snippets("Refused boards")
+    # The refused-board case is that of a library with a platform.
+    top = top.replace("bootstrap(PICO_NEW)", "bootstrap(PICO_NEW PLATFORM rp2350)")
     cmake = root / "CMakeLists.txt"
-    text, count = re.subn(
-        r"include\(cmake/pico_family_bootstrap.*?house_cxx_add_strict_target\(.*?\)\n",
-        lambda _: top, cmake.read_text(), flags=re.DOTALL,
+    replace_once(
+        cmake,
+        r"include\(cmake/pico_family_bootstrap.*?add_strict_target\([^)]*\)\n", top,
     )
-    assert count == 1
-    cmake.write_text(text)
+    cmake.write_text(cmake.read_text() + examples)
     house = root / "house.toml"
-    text, count = re.subn(
-        r"\[packages\.root\.modes\]\n(?:\w+ = .*\n)+", lambda _: modes,
-        house.read_text(),
+    replace_once(house, r"\[packages\.root\.modes\]\n(?:\w+ = [^\n]*\n)+", modes)
+    house.write_text(house.read_text() + "\n" + case)
+    (root / "tests/consumer/CMakeLists.txt").write_text(consumer)
+    licence = "SPDX-License-Identifier: MIT\n"
+    for path, text in {
+        "tests/consumer-board/CMakeLists.txt": board,
+        "examples/CMakeLists.txt": f"# {licence}add_subdirectory(blink)\n",
+        "examples/blink/CMakeLists.txt": (
+            f"# {licence}add_executable(blink main.cpp)\n"
+            "target_link_libraries(blink PRIVATE pico_new_strict pico_stdlib)\n"
+        ),
+        "examples/blink/main.cpp": f"// {licence}int main() {{ return 0; }}\n",
+    }.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text)
+    commit(root, "build: add firmware")
+    done = run(
+        sys.executable, "dev.py", "check", cwd=root, env={"PICO_SDK_PATH": sdk},
+        check=False,
     )
-    assert count == 1
-    house.write_text(text)
-    target = root / "tests/consumer/CMakeLists.txt"
-    target.write_text("# SPDX-License-Identifier: MIT\n" + consumer)
-    env = {"PICO_SDK_PATH": sdk}
-    for arguments in (("build",), ("gate", "consumer")):
-        done = run(
-            sys.executable, "dev.py", *arguments, cwd=root, env=env, check=False,
-        )
-        assert done.returncode == 0, done.stdout + done.stderr
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "pico-w-refused (refused at consumer-configure)" in done.stdout
+    assert (root / "build-firmware/examples/blink/blink.elf").is_file()
 
 
 def test_scaffold_instructions_describe_a_library(library):

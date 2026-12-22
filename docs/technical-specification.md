@@ -82,9 +82,10 @@ and refusal, and the helper tests exercise them without an SDK.
 `<PREFIX>_ENABLE_EXAMPLES` is on by default only for a top-level firmware build.
 In a build without firmware the caller reads it as OFF whatever the cache holds,
 a status line says so when the cache asks for the examples, and the configure
-succeeds. The declaration refuses extra arguments, a call
-before `pico_family_bootstrap` or `project()` and a call from a subdirectory. The generated bootstrap selects the context through the
-private `_pico_family_context`, which no library calls. Firmware builds default
+succeeds. The declaration refuses extra arguments, a call before
+`pico_family_bootstrap` or `project()` and a call from a subdirectory. The
+generated bootstrap selects the context through the private
+`_pico_family_context`, which no library calls. Firmware builds default
 only from the `PICO_SDK_PATH` CMake variable; the top level imports and
 initialises the SDK once; a dependency takes its parent's SDK and board. The top
 level accepts any board the SDK defines, and `PLATFORM` and `CYW43` refuse a
@@ -104,7 +105,8 @@ local checkout URL in history. The name determines the README title and CMake
 project, package and target identifiers (hyphens become underscores), and the
 uppercase option prefix. A C++ scaffold gives those names to the sources, header
 paths, namespace, test files and version test suite of House's template, and
-formats the result. A name that is a file of the template is refused.
+formats the result. A name that is a file of the template is refused before
+anything is written.
 AGENTS.md describes a library. C++ repositories declare product pins directly in
 CMake.
 
@@ -431,7 +433,8 @@ modules, including the gates, may import House and are not covered.
   `test_examples_default_on_only_for_a_firmware_build`,
   `test_a_host_build_reads_examples_off_whatever_the_cache_holds`,
   `test_a_dependencys_examples_stay_off_unless_its_option_is_set`,
-  `test_the_examples_option_refuses_a_bad_call`;
+  `test_the_examples_option_refuses_a_bad_call`,
+  `test_the_examples_option_refuses_another_projects_directory`;
   the examples option has the stated defaults, reads OFF on a host, also after a
   reconfigure, and refuses a bad call.
 - `test_cmake.py`: `test_a_cross_probe_refuses_bad_arguments`,
@@ -674,6 +677,7 @@ checks every committed .gitmodules using a distinct non-local URL;
 `test_scaffold_name_defines_the_cmake_package_and_targets` checks the named
 project, prefix, package, targets, title, documents and version test suite;
 `test_a_name_of_a_template_file_is_refused` checks that no template file is lost;
-`test_the_guides_firmware_steps_pass_the_consumer_gate` applies the new-library
-guide's firmware snippets to a scaffold with a real SDK, and skips without one;
+`test_the_guides_snippets_pass_every_check` applies the new-library
+guide's snippets for firmware, examples and refused boards to a scaffold with a
+real SDK and runs `check`; it skips without an SDK;
 `test_scaffold_instructions_describe_a_library` checks the repository role.

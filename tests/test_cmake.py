@@ -870,6 +870,27 @@ def test_the_examples_option_refuses_a_bad_call(repos, name, old, new, message):
     assert message in text
 
 
+@pytest.mark.parametrize("place", ["dependency", "subdirectory"])
+def test_the_examples_option_refuses_another_projects_directory(repos, place):
+    # PROJECT_IS_TOP_LEVEL is the parent's or the root's there, not the caller's.
+    name = f"ex{place}"
+    call = "pico_family_declare_examples_option({prefix})\n"
+    template = EXAMPLES.replace(call, "")
+    if place == "dependency":
+        library = examples_library(
+            repos, name, template.replace("project(", call + "project("),
+        )
+        root = application(repos, "app-exdependency", lib1=library)
+    else:
+        root, _ = examples_library(repos, name, template + "add_subdirectory(sub)\n")
+        (root / "sub").mkdir()
+        (root / "sub/CMakeLists.txt").write_text(call.format(prefix=name.upper()))
+    done = configure(root, f"-DPICO_SDK_PATH={repos['sdk']}")
+    text = " ".join((done.stdout + done.stderr).split())
+    assert done.returncode != 0, text
+    assert "call it after project(), in the same CMakeLists.txt" in text
+
+
 def device_test_library(repos, name, template=DEVICE_TEST):
     root, _ = product(
         repos["base"] / name, repos["infra"], name,

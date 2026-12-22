@@ -74,6 +74,7 @@ The consumer gate then also builds `tests/consumer` against the installed
 firmware package. Make that consumer a firmware program where an SDK is named:
 
 ```cmake
+# SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.26)
 if(PICO_SDK_PATH)
     include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
@@ -90,13 +91,9 @@ add_executable(consumer main.cpp)
 target_link_libraries(consumer PRIVATE <name>::core)
 if(PICO_SDK_PATH)
     target_link_libraries(consumer PRIVATE pico_stdlib)
-else()
-    house_cxx_strict_consumer(consumer)
 endif()
+house_cxx_strict_consumer(consumer)
 ```
-
-The strict check stays on the host, because the SDK compiles its own sources into
-a firmware consumer.
 
 ## Examples
 
@@ -116,8 +113,8 @@ endif()
 
 A library that passes `PLATFORM` or `CYW43` to `pico_family_bootstrap` declares
 a consumer case in `house.toml` for each reason it refuses a board, with the
-refusal as its `message` ([consumer options](../house/cxx/README.md)). For
-`CYW43`, use `pico2` and `<PREFIX> needs a board with the CYW43 radio`:
+refusal as its `message` ([consumer options](../house/cxx/README.md)). This one
+is for `PLATFORM rp2350`:
 
 ```toml
 [[packages.root.consumer_cases]]
@@ -134,6 +131,7 @@ message = "<PREFIX> needs PICO_PLATFORM rp2350"
 the library as a subdirectory:
 
 ```cmake
+# SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.26)
 include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 project(<name>_consumer_board C CXX ASM)
@@ -141,7 +139,9 @@ pico_sdk_init()
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../.. library)
 ```
 
-The case runs where the firmware tree does, when `PICO_SDK_PATH` names an SDK.
+For `CYW43`, use a board of the library's platform that has no radio, `pico2` or
+`pico`, and the message `<PREFIX> needs a board with the CYW43 radio`. The cases
+run where the firmware tree does, when `PICO_SDK_PATH` names an SDK.
 
 ## Device tests
 

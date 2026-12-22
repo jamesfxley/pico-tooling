@@ -44,12 +44,20 @@ def run(*args, cwd):
     return done.stdout
 
 
+def refuse_a_template_name(infra, identifier):
+    """Refuse a name whose files would replace others of the C++ template."""
+    template = infra / "house/templates/family/cxx"
+    paths = {path.relative_to(template).as_posix() for path in template.rglob("*.?pp")}
+    if any(SAMPLE.sub(identifier, path) in paths - {path} for path in paths):
+        raise InputError(f"name {identifier} is a file of the C++ template")
+
+
 def name_the_sample(destination, identifier, prefix):
     """Give the C++ template's sample package the library's name (AR-7).
 
     Sources and CMake files take the name throughout, in contents and in paths.
     Documents take it only where they name a header, a target or the version
-    test. A name that would write over another template file is refused.
+    test.
     """
     suite = "".join(part.capitalize() for part in identifier.split("_"))
     code = [
@@ -66,8 +74,6 @@ def name_the_sample(destination, identifier, prefix):
         relative = path.relative_to(destination).as_posix()
         target = destination / SAMPLE.sub(identifier, relative)
         if target != path:
-            if target.exists():
-                raise InputError(f"name {identifier} is a file of the C++ template")
             target.parent.mkdir(parents=True, exist_ok=True)
             path.rename(target)
             if not any(path.parent.iterdir()):
@@ -89,6 +95,8 @@ def scaffold(destination, name, infra_repository, languages):
     languages = languages or ["cxx"]
     infra = Path(__file__).resolve().parents[1]
     destination = Path(destination).absolute()
+    if "cxx" in languages:
+        refuse_a_template_name(infra, identifier)
     command = [
         sys.executable, infra / "dev.py", "init", destination, "--kind", "family",
         "--platform-source", infra, "--pin-path", "infra",
