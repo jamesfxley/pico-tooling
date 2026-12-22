@@ -12,7 +12,7 @@ From this repository, report pins across explicitly named libraries (AR-5) or
 scaffold a new library (AR-7):
 
 ```text
-python3 -m pico_tooling report util=../pico-util logging=../pico-logging@HEAD
+python3 -m pico_tooling report util=../emb-util logging=../pico-logging@HEAD
 python3 -m pico_tooling scaffold ../pico-new --name pico-new \
     --infra-repository https://github.com/jamesfxley/pico-tooling.git --lang cxx
 ```

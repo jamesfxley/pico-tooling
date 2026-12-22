@@ -28,7 +28,7 @@ Adding a platform is non-breaking under
 
 ### Affected repositories
 
-pico-tooling. The review identifies which libraries need a change; pico-util's
+pico-tooling. The review identifies which libraries need a change; emb-util's
 `check_publishable` branches on `__ARM_ARCH_6M__`. None is established yet.
 
 ## FW-2 — Linux and macOS device backends
