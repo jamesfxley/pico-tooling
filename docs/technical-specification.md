@@ -544,6 +544,11 @@ modules, including the gates, may import House and are not covered.
   `test_several_images_are_listed_not_guessed`;
   ambiguous images are listed without guessing.
 
+- On hardware, validate reset to BOOTSEL, load, application reconnect and
+  physical board identity. A blank board requires its BOOTSEL button and
+  `--no-touch`; software reset requires the SDK's USB stdio baud-reset support.
+  The fake-proxy tests establish client sequencing, not physical device action.
+
 ### AR-13 verification
 
 - `test_device_proxy.py`:
@@ -562,6 +567,10 @@ modules, including the gates, may import House and are not covered.
 - `test_device_proxy.py`:
   `test_named_port_waits_after_disconnect_until_agent_deadline`;
   reconnect waiting obeys the agent deadline.
+
+- On hardware, validate real 115200-baud console delivery and reconnection to
+  the same board. Physical serial mapping and the hardware stream need a board
+  run.
 
 ### AR-14 verification
 
@@ -589,6 +598,12 @@ under the diagnostic is the row's.
   `test_proxy_connect_failure_names_endpoint_and_launcher_once`;
   refusal or timeout names the endpoint and launcher without retry.
 
+- On Windows with WSL, execute the distro setup, the proxy setup, the firewall
+  operation and the proxy's lifetime. Script inventory and parsing do not
+  establish a manual host execution.
+- On hardware, validate the proxy's serial-to-port and bootloader-drive mapping.
+  Physical serial mapping needs host execution and a connected board.
+
 ### AR-16 verification
 
 `tools/testing/device_test_test.cpp` supplies the DeviceTest tests over
@@ -609,6 +624,10 @@ last line and each FAIL reason; the dirty-tree and no-git builds check `dirty
 source` and `source commit unknown`. `finish()` never returns, so it is compiled,
 not run.
 
+On a board, validate that `Run` waits for the USB console and that its lines
+reach a console opened by `device flash --console`. The host test uses
+declarations of the SDK calls, not the SDK's stdio on a board.
+
 ### AR-17 verification
 
 - `test_cmake.py`:
@@ -621,6 +640,10 @@ not run.
   with a real SDK (`PICO_FAMILY_TEST_SDK`) an image using the header builds with
   no warning and carries the name, version, board, commit and dirty flag; these
   skip without the SDK.
+
+- On a board, validate that an image built by the helper flashes, runs and
+  prints its identity. The CMake tests build the image and check its
+  definitions; they do not run it.
 
 ### AR-18 verification
 

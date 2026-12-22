@@ -15,4 +15,5 @@
 | [Prefixes](requirement-prefixes.txt) | Which IDs belong here? |
 | [Future work](future-work.md) | What is deliberately not built? |
 
-[Traceability exceptions](traceability-exceptions.txt) records manual evidence.
+[Traceability exceptions](traceability-exceptions.txt) lists the requirements
+that no source file can cite.
