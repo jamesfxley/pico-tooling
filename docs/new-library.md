@@ -15,6 +15,13 @@ identifiers: `pico-drv8833` uses `pico_drv8833` and option prefix
 `infra/agents/AGENTS.md`. There is no adapter directory. Initialise recursive
 pins before running `python3 dev.py check --ci`.
 
+For a C++ library the scaffold gives House's template the library's name. It has
+the umbrella target `<name>::core` and header
+`include/<name>/<name>.hpp`
+([CXX-13.1](../house/standard/cxx/13-repository-layout.md)), and version
+constants bound to `project(VERSION)` with their test `tests/<name>_test.cpp`
+(CXX-13.5). Here `<name>` is the CMake name, `pico_drv8833` for `pico-drv8833`.
+
 The library's choices are a short list:
 
 - `house.toml`: family, packages, consumer_cases and repository overrides.
@@ -33,6 +40,66 @@ CMake helper signatures and gate budgets.
 
 See [installed SDK links](usage-guide.md#installed-sdk-links) for exporting
 SDK-linked targets and restoring their links in installed consumers.
+
+## Firmware builds
+
+The scaffold builds for the host only. A library with firmware code, examples
+or a device test adds `ASM` to the `project()` languages, initialises the SDK
+and compiles the SDK's sources without `-Werror`:
+
+```cmake
+project(<name> VERSION 0.1.0 LANGUAGES C CXX ASM)
+include(infra/house/cxx/cmake/house.cmake)
+house_cxx_common_settings(${<PREFIX>_BUILD_FIRMWARE})
+pico_family_init_sdk(${<PREFIX>_BUILD_FIRMWARE})
+house_cxx_add_strict_target(<name>_strict
+    VENDOR_SOURCES ${<PREFIX>_BUILD_FIRMWARE} LANGUAGES CXX)
+```
+
+## Examples
+
+Firmware examples go in `examples/<example>/`, with an `examples/CMakeLists.txt`
+that adds each. The
+[examples option](usage-guide.md#cmake-entry-points) builds them in a top-level
+firmware build:
+
+```cmake
+pico_family_declare_examples_option(<PREFIX>)
+if(<PREFIX>_ENABLE_EXAMPLES)
+    add_subdirectory(examples)
+endif()
+```
+
+## Refused boards
+
+A library that passes `PLATFORM` or `CYW43` to `pico_family_bootstrap` declares
+a consumer case in `house.toml` for each board it refuses, with the refusal as
+its `message`
+([consumer options](../house/cxx/README.md)):
+
+```toml
+[[packages.root.consumer_cases]]
+name = "pico-w-refused"
+tree = "firmware"
+consumer_args = ["-DPICO_BOARD=pico_w"]
+source = "tests/consumer-board"
+expect = "fails"
+stage = "consumer-configure"
+message = "<PREFIX> needs PICO_PLATFORM rp2350"
+```
+
+`tests/consumer-board/CMakeLists.txt` is a consumer on that board, which adds
+the library as a subdirectory:
+
+```cmake
+cmake_minimum_required(VERSION 3.26)
+include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+project(<name>_consumer_board C CXX ASM)
+pico_sdk_init()
+add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../.. library)
+```
+
+The case runs where the firmware tree does, when `PICO_SDK_PATH` names an SDK.
 
 ## Device tests
 
@@ -65,8 +132,20 @@ pico_family_add_device_test(<package>_device_tests
 
 `main.cpp` initialises stdio, constructs a `pico_family::device_test::Run`,
 which waits for the console, calls `check(<requirement ID>, <case-name>,
-passed, detail)` once per case, then `finish()`. The top-level strict target
-takes `VENDOR_SOURCES ${<PREFIX>_BUILD_FIRMWARE}` so the SDK's sources are not
-compiled with `-Werror`. See the [device
+passed, detail)` once per case, then `finish()`. It needs the settings
+under [firmware builds](#firmware-builds). See the [device
 guide](../guides/device.md#device-tests) for the output, the run command and
 the run record.
+
+## Publication and first release
+
+The repository gets a one-line description. The
+[publication requirements](../house/guides/new-repo/SKILL.md#publication) cover
+the `defect` label, private vulnerability reporting and branch protection.
+
+The first release is the version that `project()` and the umbrella header
+state, tagged `v<version>`
+([EN-07.7](../house/standard/engineering/07-version-control.md)), after the
+validation and with the notes that
+[EN-06](../house/standard/engineering/06-release-and-versioning.md) requires.
+Each of these GitHub writes needs its own approval.
