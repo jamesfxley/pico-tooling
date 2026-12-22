@@ -26,8 +26,11 @@ job per lint instance, leaving out trees the library lacks: `all` and
 the family's `firmware` row prepares with `dev.py build --tree firmware`, and
 its `build` row runs two cells (AR-2).
 
-`python3 dev.py sync` renders House's fixed-path copies, devcontainer and
-workflow. `python3 -m infra.pico_tooling sync` writes only the generated CMake
+`python3 dev.py sync` renders House's fixed-path copies, devcontainer,
+`.gitignore`, `.gitattributes` and workflow. The family's overlays add the
+firmware image files to the two Git files; a library's own lines go in
+`[sync.overlay.gitignore]` and `[sync.overlay.gitattributes]` of its
+`house.toml`. `python3 -m infra.pico_tooling sync` writes only the generated CMake
 bootstrap. `family-files` compares that bootstrap. [Infrastructure
 freshness](usage-guide.md#infrastructure-freshness) describes the online
 `family-freshness` gate. The `footprint` and `symbols` gates use the library's

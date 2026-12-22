@@ -12,7 +12,7 @@ path = "."
 host = "build-test"
 
 [sync]
-files = [".clang-format", ".clang-tidy", ".clangd", ".editorconfig", ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/defect.yml", ".github/pull_request_template.md", ".github/workflows/ci.yml", ".devcontainer/devcontainer.json", "dev.py", "cmake/house_bootstrap.cmake"]
+files = [".clang-format", ".clang-tidy", ".clangd", ".editorconfig", ".gitattributes", ".gitignore", ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/defect.yml", ".github/pull_request_template.md", ".github/workflows/ci.yml", ".devcontainer/devcontainer.json", "dev.py", "cmake/house_bootstrap.cmake"]
 
 # Library-only gates are not applicable in this infrastructure checkout.
 [[gates]]
@@ -34,10 +34,6 @@ config_directories = ["pico"]
 skip = { family-files = "infrastructure repository has no pico.toml", family-freshness = "infrastructure repository has no pico.toml" }
 
 [[ci.require]]
-group = "online"
-schedule = "weekly"
-
-[[ci.require]]
 group = "build"
 matrix = { sanitize = ["address"] }
 
@@ -52,3 +48,7 @@ runArgs = ["--security-opt", "seccomp=${localWorkspaceFolder}/.devcontainer/secc
 [sync.overlay.devcontainer.build]
 dockerfile = "Dockerfile"
 context = ".."
+
+# Lines of .gitignore that House's base does not have.
+[sync.overlay.gitignore]
+"Family" = ["build*/", "api/", ".pico-device-proxy.json"]

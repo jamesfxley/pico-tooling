@@ -94,11 +94,19 @@ def test_scaffold_name_defines_the_cmake_package_and_targets(tmp_path, infra_sou
     assert "house_cxx_add_strict_target(pico_drv8833_strict" in cmake
     assert "PACKAGE pico_drv8833 VERSION" in cmake
     assert (
-        "NAMESPACE pico_drv8833 TARGETS pico_drv8833_value pico_drv8833_strict" in cmake
+        "NAMESPACE pico_drv8833 TARGETS pico_drv8833_core pico_drv8833_value "
+        "pico_drv8833_strict" in cmake
     )
+    assert "house_cxx_declare_tests_option(PICO_DRV8833)" in cmake
     consumer = (destination / "tests/consumer/CMakeLists.txt").read_text()
-    assert "find_package(pico_drv8833 0.1 CONFIG REQUIRED)" in consumer
-    assert "pico_drv8833::value" in consumer
+    assert "find_package(pico_drv8833 CONFIG REQUIRED)" in consumer
+    assert "pico_drv8833::core" in consumer
+    # The template's umbrella header and version test take the name (CXX-13.1).
+    header = destination / "include/pico_drv8833/pico_drv8833.hpp"
+    assert "namespace pico_drv8833 {" in header.read_text()
+    version_test = (destination / "tests/pico_drv8833_test.cpp").read_text()
+    assert "PICO_DRV8833_CMAKE_VERSION_MAJOR" in version_test
+    assert not (destination / "include/sample").exists()
     assert (destination / "README.md").read_text().startswith("# pico-drv8833\n")
 
 

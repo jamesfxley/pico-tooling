@@ -151,8 +151,7 @@ unrecognised arguments, and a keyword given no value, with a `FATAL_ERROR`
 naming the call. A family library declares `cmake_minimum_required(VERSION
 3.26)`:
 `pico_family_bootstrap` refuses an older CMake and names the reason, which is
-that `$<BUILD_LOCAL_INTERFACE:>` was added in 3.26. House's generic C++
-template declares 3.24, so a library written from it raises its own minimum.
+that `$<BUILD_LOCAL_INTERFACE:>` was added in 3.26.
 
 | Entry point | Behaviour and contract |
 |---|---|

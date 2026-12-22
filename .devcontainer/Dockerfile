@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # The family's linux/amd64 image uses the pico-tooling checkout as its context.
 # .devcontainer/README.md records the pins and qualification procedure.
 # SDK and picotool release tags must resolve to their pinned commits.

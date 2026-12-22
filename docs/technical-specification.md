@@ -11,7 +11,12 @@ unavailable. Only the infrastructure repository, with neither pico.toml nor an
 infra pin, reports the library gates not applicable. A family reference imports
 gates, the firmware tree, CI preparation and devcontainer overlay from
 family.toml. family.toml names the CI job image: the published family image,
-pinned by registry manifest digest. Every library job container runs as root
+pinned by registry manifest digest. The family's `sync.files` include House's
+`.gitignore` and `.gitattributes`, and its overlays add the files a firmware
+build writes: `*.uf2`, `*.elf`, `*.elf.map`, `*.bin`, `*.hex` and `*.dis` are
+ignored, and `*.uf2`, `*.elf` and `*.hex` are binary, as House makes `*.bin`.
+No family row names the `online` group, so it runs weekly by House's default.
+Every library job container runs as root
 (`--user 0`), placed after any container options that the repository's own
 require rows declare. The family's build and lint job containers run without a
 seccomp filter: ThreadSanitizer needs `personality(ADDR_NO_RANDOMIZE)`, which
@@ -86,8 +91,10 @@ routes file. The scaffold writes pico.toml and the generated bootstrap, with no
 adapter directory. Its single commit records the distribution URL without a
 local checkout URL in history. The name determines the README title and CMake
 project, package and target identifiers (hyphens become underscores), and the
-uppercase option prefix. AGENTS.md describes a library. C++ repositories declare
-product pins directly in CMake.
+uppercase option prefix. A C++ scaffold gives those names to the sources, header
+paths, namespace and tests of House's template, and formats the result.
+AGENTS.md describes a library. C++ repositories declare product pins directly in
+CMake.
 
 **AR-8** — Withdrawn: shared-layer independence is governed by EN-00.8 and
 review rather than a family terms scanner.
@@ -335,6 +342,13 @@ modules, including the gates, may import House and are not covered.
 - `test_family.py`:
   `test_library_jobs_inherit_the_pinned_family_image`;
   every library job container uses the digest-pinned family image.
+- `test_family.py`:
+  `test_a_library_ignores_firmware_images_and_keeps_them_binary`,
+  `test_the_family_syncs_the_git_files`;
+  Git ignores each firmware image file and treats the binary ones as binary,
+  and synced-files fails a library whose ignore file differs.
+- `test_family.py`: `test_the_online_job_runs_weekly`;
+  the online job runs on the schedule.
 - `test_family.py`:
   `test_family_container_user_survives_repository_job_overrides`;
   the root job user survives repository require rows and follows their options.

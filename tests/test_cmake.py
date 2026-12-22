@@ -538,7 +538,7 @@ def library(base, infra, name, version, value):
         base / f"{name}-package", infra, name,
         {"template": LIBRARY, "version": version},
     )
-    (root / "include" / name).mkdir(parents=True)
+    (root / "include" / name).mkdir(parents=True, exist_ok=True)
     (root / "src").mkdir(exist_ok=True)
     (root / f"include/{name}/core.hpp").write_text(
         f"#pragma once\nint {name}_value();\n",

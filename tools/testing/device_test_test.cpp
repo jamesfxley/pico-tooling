@@ -5,13 +5,13 @@
 
 #include "pico_family/device_test.hpp"
 
-#include <gtest/gtest.h>
-
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <gtest/gtest.h>
 
 #include "pico/stdio.h"
 #include "pico/stdio_usb.h"

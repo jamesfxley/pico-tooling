@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # padcheck's line protocol needs no SDK and runs on the host (AR-14).
 
 # The tests and compile-fail probes share the protocol's include path.

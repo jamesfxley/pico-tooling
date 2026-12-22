@@ -3,9 +3,9 @@
 // (pico_family_add_cross_probe) reports that no system call exists. A probe is
 // never run, so this host test is the only place the stub's body executes.
 
-#include <gtest/gtest.h>
-
 #include <cerrno>
+
+#include <gtest/gtest.h>
 
 extern "C" int pico_family_probe_unsupported();
 

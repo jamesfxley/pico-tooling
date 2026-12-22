@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Builds one compile-fail probe and passes only if the build fails with the
 # expected diagnostic. Failure for another reason does not pass the test.
 # Both the diagnostic and call are matched as literal text.
