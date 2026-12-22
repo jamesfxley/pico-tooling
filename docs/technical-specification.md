@@ -70,9 +70,14 @@ helper. Its public entry points are
 `pico_family_make_available`, `pico_family_sdk_link_libraries`,
 `pico_family_sdk_config_snippet`, `pico_family_require_lwipopts_target`,
 `pico_family_propagate_install`, `pico_family_declare_profile`,
-`pico_family_declare_probe_option` and `pico_family_add_cross_probe`; the usage
-guide gives each signature, behaviour and refusal, and the helper tests exercise
-them without an SDK. The generated bootstrap selects the context through the
+`pico_family_declare_examples_option`, `pico_family_declare_probe_option` and
+`pico_family_add_cross_probe`; the usage guide gives each signature, behaviour
+and refusal, and the helper tests exercise them without an SDK.
+`<PREFIX>_ENABLE_EXAMPLES` is on by default only for a top-level firmware build.
+In a build without firmware the caller reads it as OFF whatever the cache holds,
+a status line says so when the cache asks for the examples, and the configure
+succeeds. The declaration refuses extra arguments and a call before
+`pico_family_bootstrap`. The generated bootstrap selects the context through the
 private `_pico_family_context`, which no library calls. Firmware builds default
 only from the `PICO_SDK_PATH` CMake variable; the top level imports and
 initialises the SDK once; a dependency takes its parent's SDK and board. The top
@@ -404,6 +409,13 @@ modules, including the gates, may import House and are not covered.
 - `test_cmake.py`:
   `test_the_family_module_calls_no_private_house_helper`;
   the helper uses no private House call.
+- `test_cmake.py`:
+  `test_examples_default_on_only_for_a_firmware_build`,
+  `test_a_host_build_reads_examples_off_whatever_the_cache_holds`,
+  `test_a_dependencys_examples_stay_off_unless_its_option_is_set`,
+  `test_the_examples_option_refuses_a_bad_call`;
+  the examples option has the stated defaults, reads OFF on a host, also after a
+  reconfigure, and refuses a bad call.
 - `test_sdk_config.py`:
   `test_real_sdk_package_restores_the_installed_interface`;
   installed consumers restore recorded SDK links.

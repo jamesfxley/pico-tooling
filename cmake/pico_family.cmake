@@ -431,6 +431,32 @@ function(pico_family_declare_profile PICO_FAMILY_PREFIX)
     endif()
 endfunction()
 
+# Declare <PREFIX>_ENABLE_EXAMPLES, on only for a top-level firmware build. The
+# examples need the SDK, so without firmware the caller reads OFF whatever the
+# cache holds (AR-6). Call it after pico_family_bootstrap() and project().
+macro(pico_family_declare_examples_option PICO_FAMILY_PREFIX)
+    _pico_family_no_extra_arguments(
+        "pico_family_declare_examples_option(${PICO_FAMILY_PREFIX})" ${ARGN})
+    if(NOT DEFINED ${PICO_FAMILY_PREFIX}_BUILD_FIRMWARE)
+        message(FATAL_ERROR
+            "pico_family_declare_examples_option(${PICO_FAMILY_PREFIX}): call "
+            "pico_family_bootstrap(${PICO_FAMILY_PREFIX}) first")
+    endif()
+    set(PICO_FAMILY_EXAMPLES_DEFAULT OFF)
+    if(PROJECT_IS_TOP_LEVEL AND ${PICO_FAMILY_PREFIX}_BUILD_FIRMWARE)
+        set(PICO_FAMILY_EXAMPLES_DEFAULT ON)
+    endif()
+    option(${PICO_FAMILY_PREFIX}_ENABLE_EXAMPLES "Build the firmware examples"
+        ${PICO_FAMILY_EXAMPLES_DEFAULT})
+    if(NOT ${PICO_FAMILY_PREFIX}_BUILD_FIRMWARE)
+        if(${PICO_FAMILY_PREFIX}_ENABLE_EXAMPLES)
+            message(STATUS "pico family: ${PICO_FAMILY_PREFIX}_ENABLE_EXAMPLES "
+                "needs a firmware build; the examples are not built")
+        endif()
+        set(${PICO_FAMILY_PREFIX}_ENABLE_EXAMPLES OFF)
+    endif()
+endmacro()
+
 # Declare <PREFIX>_ENABLE_FIRMWARE_PROBE: the cross-compiled probe image a
 # footprint or symbol gate measures. On only for a top-level cross build.
 macro(pico_family_declare_probe_option PICO_FAMILY_PREFIX)

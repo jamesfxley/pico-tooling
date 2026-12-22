@@ -125,6 +125,13 @@ int main() {
     run.finish();
 }
 """
+EXAMPLES = PRODUCT.replace(
+    "add_library({name} INTERFACE)\n",
+    """pico_family_declare_examples_option({prefix})
+message(STATUS "{name} examples=${{{prefix}_ENABLE_EXAMPLES}}")
+add_library({name} INTERFACE)
+""",
+)
 CONSUMER = """\
 cmake_minimum_required(VERSION 3.26)
 project(consumer LANGUAGES CXX)
@@ -713,6 +720,95 @@ def test_a_real_sdk_probe_links_with_no_warning_and_binds_the_syscalls(repos):
     assert "pico_family_probe_unsupported" in defined
     assert set(SYSCALLS) <= defined
     assert {"_sbrk", "_exit"} <= defined
+
+
+def examples_library(repos, name, template=EXAMPLES):
+    """Return a product that declares the examples option, and its commit."""
+    root = repos["base"] / name
+    if root.exists():
+        return root, git(root, "rev-parse", "HEAD")
+    return product(root, repos["infra"], name, {"template": template})
+
+
+def examples(done, name):
+    text = done.stdout + done.stderr
+    assert done.returncode == 0, text
+    return re.search(rf"{name} examples=(\S+)", done.stdout)[1]
+
+
+@pytest.mark.parametrize(
+    ("firmware", "arguments", "expected"),
+    [
+        (False, (), "OFF"),
+        (True, (), "ON"),
+        (True, ("-DEXAMPLED_ENABLE_EXAMPLES=OFF",), "OFF"),
+    ],
+)
+def test_examples_default_on_only_for_a_firmware_build(
+    repos, firmware, arguments, expected,
+):
+    root, _ = examples_library(repos, "exampled")
+    if firmware:
+        arguments = (f"-DPICO_SDK_PATH={repos['sdk']}", *arguments)
+    done = configure(root, *arguments)
+    assert examples(done, "exampled") == expected
+    assert "needs a firmware build" not in done.stdout
+
+
+def test_a_host_build_reads_examples_off_whatever_the_cache_holds(repos):
+    root, _ = examples_library(repos, "exampled")
+    note = "EXAMPLED_ENABLE_EXAMPLES needs a firmware build"
+    done = configure(root, "-DEXAMPLED_ENABLE_EXAMPLES=ON")
+    assert examples(done, "exampled") == "OFF"
+    assert note in done.stdout
+    # A second configure of the same tree finds ON in the cache.
+    again = run("cmake", "-S", root, "-B", root / "build", cwd=root, check=False)
+    assert examples(again, "exampled") == "OFF"
+    assert note in again.stdout
+    assert "EXAMPLED_ENABLE_EXAMPLES:BOOL=ON" in (
+        (root / "build/CMakeCache.txt").read_text()
+    )
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [((), "OFF"), (("-DEXAMPLED_ENABLE_EXAMPLES=ON",), "ON")],
+)
+def test_a_dependencys_examples_stay_off_unless_its_option_is_set(
+    repos, arguments, expected,
+):
+    library, head = examples_library(repos, "exampled")
+    root = application(repos, "app-examples", lib1=(library, head))
+    done = configure(root, f"-DPICO_SDK_PATH={repos['sdk']}", *arguments)
+    assert examples(done, "exampled") == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "old", "new", "message"),
+    [
+        (
+            "exextra", "option(EXEXTRA)", "option(EXEXTRA EXTRA)",
+            "pico_family_declare_examples_option(EXEXTRA): unrecognised arguments "
+            "'EXTRA'",
+        ),
+        (
+            "exearly", "pico_family_bootstrap(EXEARLY)",
+            "pico_family_declare_examples_option(EXEARLY)\n"
+            "pico_family_bootstrap(EXEARLY)",
+            "pico_family_declare_examples_option(EXEARLY): call "
+            "pico_family_bootstrap(EXEARLY) first",
+        ),
+    ],
+)
+def test_the_examples_option_refuses_a_bad_call(repos, name, old, new, message):
+    prefix = name.upper()
+    template = EXAMPLES.replace("{prefix}", prefix).replace("{{prefix}}", prefix)
+    assert old in template
+    root, _ = examples_library(repos, name, template.replace(old, new))
+    done = configure(root)
+    text = " ".join((done.stdout + done.stderr).split())
+    assert done.returncode != 0, text
+    assert message in text
 
 
 def device_test_library(repos, name, template=DEVICE_TEST):
