@@ -191,7 +191,7 @@ TEST(DeviceTest, ARequirementThatIsNotAnIdFailsTheCaseAndNamesIt) {
 TEST(DeviceTest, ARequirementThatIsAnIdPasses) {
     for (const std::string_view good :
          {"HR-4", "AR-16", "A1-0", "FW3X-007", "emb_http:AR-5",
-          "pico-time:VR-7", "a:HR-4"}) {
+          "pico-time:VR-7", "sh2:AR-1", "a:HR-4"}) {
         reset_board();
         DeviceRun run;
         run.check(good, "a", true);

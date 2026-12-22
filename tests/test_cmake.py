@@ -849,6 +849,14 @@ def test_a_dependencys_examples_stay_off_unless_its_option_is_set(
                 "pico_family_bootstrap(EXEARLY) first"
             ),
         ),
+        (
+            "exbefore", "project(",
+            "pico_family_declare_examples_option(EXBEFORE)\nproject(",
+            (
+                "pico_family_declare_examples_option(EXBEFORE): call it after "
+                "project(), in the same CMakeLists.txt"
+            ),
+        ),
     ],
 )
 def test_the_examples_option_refuses_a_bad_call(repos, name, old, new, message):

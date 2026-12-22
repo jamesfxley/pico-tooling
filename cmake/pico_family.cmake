@@ -442,6 +442,12 @@ macro(pico_family_declare_examples_option PICO_FAMILY_PREFIX)
             "pico_family_declare_examples_option(${PICO_FAMILY_PREFIX}): call "
             "pico_family_bootstrap(${PICO_FAMILY_PREFIX}) first")
     endif()
+    # Before project(), PROJECT_IS_TOP_LEVEL is unset or a parent's.
+    if(NOT "${PROJECT_SOURCE_DIR}" STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
+        message(FATAL_ERROR
+            "pico_family_declare_examples_option(${PICO_FAMILY_PREFIX}): call it "
+            "after project(), in the same CMakeLists.txt")
+    endif()
     set(PICO_FAMILY_EXAMPLES_DEFAULT OFF)
     if(PROJECT_IS_TOP_LEVEL AND ${PICO_FAMILY_PREFIX}_BUILD_FIRMWARE)
         set(PICO_FAMILY_EXAMPLES_DEFAULT ON)

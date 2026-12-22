@@ -82,8 +82,8 @@ and refusal, and the helper tests exercise them without an SDK.
 `<PREFIX>_ENABLE_EXAMPLES` is on by default only for a top-level firmware build.
 In a build without firmware the caller reads it as OFF whatever the cache holds,
 a status line says so when the cache asks for the examples, and the configure
-succeeds. The declaration refuses extra arguments and a call before
-`pico_family_bootstrap`. The generated bootstrap selects the context through the
+succeeds. The declaration refuses extra arguments, a call
+before `pico_family_bootstrap` or `project()` and a call from a subdirectory. The generated bootstrap selects the context through the
 private `_pico_family_context`, which no library calls. Firmware builds default
 only from the `PICO_SDK_PATH` CMake variable; the top level imports and
 initialises the SDK once; a dependency takes its parent's SDK and board. The top
@@ -103,7 +103,8 @@ adapter directory. Its single commit records the distribution URL without a
 local checkout URL in history. The name determines the README title and CMake
 project, package and target identifiers (hyphens become underscores), and the
 uppercase option prefix. A C++ scaffold gives those names to the sources, header
-paths, namespace and tests of House's template, and formats the result.
+paths, namespace, test files and version test suite of House's template, and
+formats the result. A name that is a file of the template is refused.
 AGENTS.md describes a library. C++ repositories declare product pins directly in
 CMake.
 
@@ -671,5 +672,8 @@ declarations of the SDK calls, not the SDK's stdio on a board.
 AR-7 scaffold controls: `test_scaffold_history_records_only_the_distribution_url`
 checks every committed .gitmodules using a distinct non-local URL;
 `test_scaffold_name_defines_the_cmake_package_and_targets` checks the named
-project, prefix, package, targets and title;
+project, prefix, package, targets, title, documents and version test suite;
+`test_a_name_of_a_template_file_is_refused` checks that no template file is lost;
+`test_the_guides_firmware_steps_pass_the_consumer_gate` applies the new-library
+guide's firmware snippets to a scaffold with a real SDK, and skips without one;
 `test_scaffold_instructions_describe_a_library` checks the repository role.

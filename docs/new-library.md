@@ -46,12 +46,16 @@ SDK-linked targets and restoring their links in installed consumers.
 
 The scaffold builds for the host only. A library with firmware code, examples
 or a device test adds `ASM` to the `project()` languages, initialises the SDK
-and compiles the SDK's sources without `-Werror`:
+and compiles the SDK's sources without `-Werror`. These lines replace the
+scaffold's from the bootstrap to the strict target:
 
 ```cmake
+include(cmake/pico_family_bootstrap.cmake)
+pico_family_bootstrap(<PREFIX>)
 project(<name> VERSION 0.1.0 LANGUAGES C CXX ASM)
 include(infra/house/cxx/cmake/house.cmake)
 house_cxx_common_settings(${<PREFIX>_BUILD_FIRMWARE})
+house_cxx_enable_sanitizers(<PREFIX>)
 pico_family_init_sdk(${<PREFIX>_BUILD_FIRMWARE})
 house_cxx_add_strict_target(<name>_strict
     VENDOR_SOURCES ${<PREFIX>_BUILD_FIRMWARE} LANGUAGES CXX)
@@ -65,6 +69,34 @@ that it has none. Until the firmware tree has one, declare in `house.toml`:
 host = "build-test-install"
 firmware = "build-install"
 ```
+
+The consumer gate then also builds `tests/consumer` against the installed
+firmware package. Make that consumer a firmware program where an SDK is named:
+
+```cmake
+cmake_minimum_required(VERSION 3.26)
+if(PICO_SDK_PATH)
+    include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+    project(<name>_consumer LANGUAGES C CXX ASM)
+    pico_sdk_init()
+    # The SDK's toolchain file confines find_package to its sysroot.
+    set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
+else()
+    project(<name>_consumer LANGUAGES CXX)
+endif()
+include(house_consumer)
+find_package(<name> CONFIG REQUIRED)
+add_executable(consumer main.cpp)
+target_link_libraries(consumer PRIVATE <name>::core)
+if(PICO_SDK_PATH)
+    target_link_libraries(consumer PRIVATE pico_stdlib)
+else()
+    house_cxx_strict_consumer(consumer)
+endif()
+```
+
+The strict check stays on the host, because the SDK compiles its own sources into
+a firmware consumer.
 
 ## Examples
 
@@ -83,9 +115,9 @@ endif()
 ## Refused boards
 
 A library that passes `PLATFORM` or `CYW43` to `pico_family_bootstrap` declares
-a consumer case in `house.toml` for each board it refuses, with the refusal as
-its `message`
-([consumer options](../house/cxx/README.md)):
+a consumer case in `house.toml` for each reason it refuses a board, with the
+refusal as its `message` ([consumer options](../house/cxx/README.md)). For
+`CYW43`, use `pico2` and `<PREFIX> needs a board with the CYW43 radio`:
 
 ```toml
 [[packages.root.consumer_cases]]

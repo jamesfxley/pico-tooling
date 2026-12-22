@@ -24,6 +24,8 @@ ROLE = re.compile(
 SAMPLE = re.compile(r"\bsample(?=\b|_)")
 SAMPLE_PREFIX = re.compile(r"\bSAMPLE(?=\b|_)")
 SAMPLE_IN_DOCUMENTS = re.compile(r"\bsample(?=/|::|\.hpp)")
+# The template's version test suite, in the test and in the specification.
+SAMPLE_SUITE = re.compile(r"(?<=TEST\()Sample(?=,)|\bSample(?=\.[A-Z])")
 
 # The scaffold commit covers the repository's sources, docs and configuration.
 SUBJECT = "tooling: scaffold the library from the pico family template"
@@ -46,8 +48,10 @@ def name_the_sample(destination, identifier, prefix):
     """Give the C++ template's sample package the library's name (AR-7).
 
     Sources and CMake files take the name throughout, in contents and in paths.
-    Documents take it only where they name a header or a target.
+    Documents take it only where they name a header, a target or the version
+    test. A name that would write over another template file is refused.
     """
+    suite = "".join(part.capitalize() for part in identifier.split("_"))
     code = [
         path for path in sorted(destination.rglob("*"))
         if path.is_file()
@@ -57,17 +61,20 @@ def name_the_sample(destination, identifier, prefix):
     documents = sorted((destination / "docs").glob("*.md"))
     for path in code:
         text = SAMPLE.sub(identifier, path.read_text(encoding="utf-8"))
-        text = SAMPLE_PREFIX.sub(prefix, text)
+        text = SAMPLE_SUITE.sub(suite, SAMPLE_PREFIX.sub(prefix, text))
         path.write_text(text, encoding="utf-8", newline="\n")
         relative = path.relative_to(destination).as_posix()
         target = destination / SAMPLE.sub(identifier, relative)
         if target != path:
+            if target.exists():
+                raise InputError(f"name {identifier} is a file of the C++ template")
             target.parent.mkdir(parents=True, exist_ok=True)
             path.rename(target)
             if not any(path.parent.iterdir()):
                 path.parent.rmdir()
     for path in documents:
         text = SAMPLE_IN_DOCUMENTS.sub(identifier, path.read_text(encoding="utf-8"))
+        text = SAMPLE_SUITE.sub(suite, text)
         path.write_text(text, encoding="utf-8", newline="\n")
 
 
