@@ -169,7 +169,9 @@ TEST(DeviceTest, NoCasesFails) {
 
 TEST(DeviceTest, ARequirementThatIsNotAnIdFailsTheCaseAndNamesIt) {
     for (const std::string_view bad :
-         {"", "hr-4", "HR4", "HR-", "-4", "H R-4", "HR-4x", "AB-C-1", "4R-4"}) {
+         {"", "hr-4", "HR4", "HR-", "-4", "H R-4", "HR-4x", "AB-C-1", "4R-4",
+          ":AR-5", "emb_http:", "emb_http:ar-5", "Emb:AR-5", "4x:AR-5",
+          "_x:AR-5", "a:b:AR-5", "a::AR-5", "a b:AR-5", "a: AR-5"}) {
         reset_board();
         DeviceRun run;
         run.check("HR-4", "a", true);
@@ -187,7 +189,9 @@ TEST(DeviceTest, ARequirementThatIsNotAnIdFailsTheCaseAndNamesIt) {
 }
 
 TEST(DeviceTest, ARequirementThatIsAnIdPasses) {
-    for (const std::string_view good : {"HR-4", "AR-16", "A1-0", "FW3X-007"}) {
+    for (const std::string_view good :
+         {"HR-4", "AR-16", "A1-0", "FW3X-007", "emb_http:AR-5",
+          "pico-time:VR-7", "a:HR-4"}) {
         reset_board();
         DeviceRun run;
         run.check(good, "a", true);

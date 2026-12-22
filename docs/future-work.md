@@ -89,38 +89,10 @@ non-breaking under
 
 pico-tooling.
 
-## FW-4 — Qualified requirement IDs in device tests
+## FW-4 — Built
 
-### What is absent
-
-`pico_family::device_test::Run::check` accepts only an unqualified
-requirement ID, `[A-Z][A-Z0-9]*-[0-9]+` (AR-16). A case that verifies a
-requirement another package owns cannot name it in the form EN-02.8 requires,
-`<package>:<ID>`; the run reports it as a case that does not start with a
-requirement ID and fails.
-
-### Why it is not built
-
-A library whose device test checks a dependency's requirement can cite its own
-requirement for the adapter's half instead, so no device run is blocked.
-pico-http's device test cites its own AR-5 and AR-6 this way.
-
-### What would have to be true to build it
-
-`is_requirement` accepts an ID prefixed with a package's declared name and a
-colon, AR-16 states the wider form, and the DeviceTest host tests cover a
-qualified ID, an unqualified ID and a malformed prefix.
-
-### Version cost
-
-Accepting more IDs leaves every passing run passing, so the change is
-non-breaking under
-[EN-06.1](../house/standard/engineering/06-release-and-versioning.md).
-
-### Affected repositories
-
-pico-tooling. A library may then cite a dependency's requirement in a device
-case directly; pico-http is the first that would.
+`Run::check` takes a requirement that another package owns as `<package>:<ID>`
+(AR-16).
 
 ## FW-5 — Debug firmware trees
 

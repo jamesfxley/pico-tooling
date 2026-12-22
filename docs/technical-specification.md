@@ -230,7 +230,9 @@ counting down the remaining time so the wait cannot wrap, then prints
 `device-test: PASS (<n> cases)` or `device-test: FAIL (<reason>)` and then idles;
 `report()` prints the same last line and returns whether the run passed. The run
 fails when a case failed (`<k> of <n> failed`), when no case ran (`no cases`),
-when a case's requirement is not an ID of the shape `[A-Z][A-Z0-9]*-[0-9]+`
+when a case's requirement is neither an ID of the shape `[A-Z][A-Z0-9]*-[0-9]+`
+nor `<package>:<ID>`, the form for a requirement that another package owns, with
+one colon and a package of the shape `[a-z][a-z0-9_-]*`
 (`case <i> does not start with a requirement ID`, the first such case, which also
 prints as `FAIL`), when the image names a dirty tree (`dirty source`) and when it
 names no commit (`source commit unknown`); several reasons join with `; `. A line
@@ -566,7 +568,8 @@ without `-dirty` and `unknown`; `ACheckPrintsItsLineAtOnce` and
 `AllCasesPassingEndsInPassWithTheCountUnlessTheSourceFails`,
 `FailedCasesAreCountedOfAll`, `NoCasesFails`,
 `ARequirementThatIsNotAnIdFailsTheCaseAndNamesIt`,
-`ARequirementThatIsAnIdPasses` and `SeveralReasonsJoinWithASemicolon` check the
+`ARequirementThatIsAnIdPasses`, which also takes `<package>:<ID>` and prints it
+as given, and `SeveralReasonsJoinWithASemicolon` check the
 last line and each FAIL reason; the dirty-tree and no-git builds check `dirty
 source` and `source commit unknown`. `finish()` never returns, so it is compiled,
 not run.

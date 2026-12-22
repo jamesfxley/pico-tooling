@@ -261,11 +261,14 @@ device-test: FAIL (1 of 8 failed)
 ```
 
 - One line per case, printed when the case finishes: `PASS|FAIL <requirement
-  ID> <case-name>[: <detail>]`. A case that cites two IDs is two cases.
+  ID> <case-name>[: <detail>]`. A case that cites two IDs is two cases. A case
+  for a requirement that another package owns gives it as `<package>:<ID>`,
+  such as `emb_http:AR-5` (`EN-02.8`).
 - The last line is `device-test: PASS (<n> cases)` or `device-test: FAIL
   (<reason>)`. It is FAIL when a case failed, when no case ran, when a case's
-  requirement is not an ID (`[A-Z][A-Z0-9]*-[0-9]+`), or when the image was
-  built from a dirty tree (`-dirty`) or without git (`commit=unknown`).
+  requirement is not an ID (`[A-Z][A-Z0-9]*-[0-9]+`, alone or after
+  `<package>:`, where the package matches `[a-z][a-z0-9_-]*`), or when the image
+  was built from a dirty tree (`-dirty`) or without git (`commit=unknown`).
 - A crash or a hang prints no last line, so the run times out and fails.
 - A line break in a case's text prints as a space, so a case cannot forge a
   line.
