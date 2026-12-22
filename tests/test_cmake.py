@@ -825,15 +825,21 @@ def test_a_dependencys_examples_stay_off_unless_its_option_is_set(
     [
         (
             "exextra", "option(EXEXTRA)", "option(EXEXTRA EXTRA)",
-            "pico_family_declare_examples_option(EXEXTRA): unrecognised arguments "
-            "'EXTRA'",
+            (
+                "pico_family_declare_examples_option(EXEXTRA): unrecognised "
+                "arguments 'EXTRA'"
+            ),
         ),
         (
             "exearly", "pico_family_bootstrap(EXEARLY)",
-            "pico_family_declare_examples_option(EXEARLY)\n"
-            "pico_family_bootstrap(EXEARLY)",
-            "pico_family_declare_examples_option(EXEARLY): call "
-            "pico_family_bootstrap(EXEARLY) first",
+            (
+                "pico_family_declare_examples_option(EXEARLY)\n"
+                "pico_family_bootstrap(EXEARLY)"
+            ),
+            (
+                "pico_family_declare_examples_option(EXEARLY): call "
+                "pico_family_bootstrap(EXEARLY) first"
+            ),
         ),
     ],
 )
