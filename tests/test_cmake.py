@@ -95,6 +95,7 @@ pico_family_init_sdk(${{{prefix}_BUILD_FIRMWARE}})
 house_cxx_common_settings(OFF)
 house_cxx_add_strict_target({name}_strict LANGUAGES CXX)
 add_library({name}_headers INTERFACE)
+target_compile_definitions({name}_headers INTERFACE PROBE_LIBRARY)
 pico_family_declare_probe_option({prefix})
 if({prefix}_ENABLE_FIRMWARE_PROBE)
     pico_family_add_cross_probe({name}_probe PACKAGE {name} SOURCE probe.cpp
@@ -735,7 +736,14 @@ def test_a_real_sdk_probe_links_with_no_warning_and_binds_the_syscalls(
         repos["base"] / name, repos["infra"], name,
         {"template": template, "version": "1.0.0"},
     )
-    (root / "probe.cpp").write_text("int main() { return 0; }\n")
+    source = "int main() { return 0; }\n"
+    if "LIBRARIES" in template:
+        # The probe compiles only with the usage requirements of its library.
+        source = (
+            "#ifndef PROBE_LIBRARY\n#error the library is not linked\n#endif\n"
+            + source
+        )
+    (root / "probe.cpp").write_text(source)
     done = configure(root, "-GNinja", f"-DPICO_SDK_PATH={sdk}")
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
     assert f"probe={name.upper()}_ENABLE_FIRMWARE_PROBE=ON" in done.stdout
