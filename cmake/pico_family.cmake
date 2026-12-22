@@ -97,7 +97,7 @@ endfunction()
 # turn a host build into firmware. At top level a firmware build validates the
 # SDK and imports it once. Any board the SDK defines is accepted; the SDK
 # refuses one it cannot find, and PLATFORM and CYW43 refuse a board the library
-# cannot run on. As a dependency it takes the parent's SDK and board (BR-12) and
+# cannot run on. As a dependency it takes the parent's SDK and board (AR-6) and
 # never imports a second SDK.
 macro(pico_family_bootstrap PICO_FAMILY_PREFIX)
     if(CMAKE_VERSION VERSION_LESS PICO_FAMILY_MINIMUM_CMAKE)
@@ -164,7 +164,7 @@ macro(_pico_family_import_sdk)
         endif()
         if(NOT DEFINED PICO_BOARD OR PICO_BOARD STREQUAL "")
             # The SDK reads the environment's PICO_BOARD when no variable is
-            # set. A default would select another board (BR-6).
+            # set. A default would select another board.
             if(NOT "$ENV{PICO_BOARD}" STREQUAL ""
                AND NOT "$ENV{PICO_BOARD}" STREQUAL "pico2_w")
                 message(FATAL_ERROR
@@ -376,7 +376,7 @@ macro(pico_family_require_lwipopts_target PICO_FAMILY_LIBRARY)
     endif()
 endmacro()
 
-# Installing a library installs the dependencies its export names (IR-6).
+# Installing a library installs the dependencies its export names (AR-6).
 # Forwards to house_cxx_propagate_install; each prefix names a dependency's
 # <PREFIX>_ENABLE_INSTALL option.
 function(pico_family_propagate_install PICO_FAMILY_PREFIX)
