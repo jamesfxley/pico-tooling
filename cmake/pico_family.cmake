@@ -457,31 +457,16 @@ macro(pico_family_declare_examples_option PICO_FAMILY_PREFIX)
     endif()
 endmacro()
 
-# Declare <PREFIX>_ENABLE_FIRMWARE_PROBE: the cross-compiled probe image a
-# footprint or symbol gate measures. On only for a top-level cross build.
+# Declare <PREFIX>_ENABLE_FIRMWARE_PROBE, the cross-compiled probe image a
+# footprint or symbol gate measures: house_cxx_declare_probe_option.
 macro(pico_family_declare_probe_option PICO_FAMILY_PREFIX)
     _pico_family_no_extra_arguments("pico_family_declare_probe_option" ${ARGN})
-    set(${PICO_FAMILY_PREFIX}_ENABLE_FIRMWARE_PROBE_DEFAULT OFF)
-    if(PROJECT_IS_TOP_LEVEL AND CMAKE_CROSSCOMPILING)
-        set(${PICO_FAMILY_PREFIX}_ENABLE_FIRMWARE_PROBE_DEFAULT ON)
-    endif()
-    option(${PICO_FAMILY_PREFIX}_ENABLE_FIRMWARE_PROBE
-        "Build the cross-compiled probe image"
-        ${${PICO_FAMILY_PREFIX}_ENABLE_FIRMWARE_PROBE_DEFAULT})
+    house_cxx_declare_probe_option(${PICO_FAMILY_PREFIX})
 endmacro()
 
-# These libnosys stubs warn at link time. --defsym binds each name to
-# cross_probe_stub.cpp's stub without a C++ declaration of a C library name.
-# GNU ld documents binding a symbol to an existing symbol's address:
-# https://sourceware.org/binutils/docs-2.45/ld/Options.html (--defsym).
-# Calls through a bound function name are UNCONFIRMED; probes never run.
-# _sbrk and _exit stay with nosys.
-set(_PICO_FAMILY_PROBE_SYSCALLS _chown _close _execve _fork _fstat _getentropy
-    _getpid _gettimeofday _isatty _kill _link _lseek _open _read _readlink _stat
-    _symlink _times _unlink _wait _write)
-
 # A freestanding cross-compiled image that exists to be measured and to prove the
-# headers stand alone. Nothing runs it.
+# headers stand alone: house_cxx_add_cross_probe. SOURCE is one file here, so
+# the arguments are checked before they are passed on.
 function(pico_family_add_cross_probe PICO_FAMILY_NAME)
     cmake_parse_arguments(PICO_FAMILY_CP "" "PACKAGE;SOURCE" "LIBRARIES" ${ARGN})
     _pico_family_check_arguments(PICO_FAMILY_CP
@@ -490,19 +475,14 @@ function(pico_family_add_cross_probe PICO_FAMILY_NAME)
         message(FATAL_ERROR "pico_family_add_cross_probe(${PICO_FAMILY_NAME}): "
             "PACKAGE and SOURCE are both required")
     endif()
-    get_property(root GLOBAL PROPERTY PICO_FAMILY_ROOT)
-    add_executable(${PICO_FAMILY_NAME} ${PICO_FAMILY_CP_SOURCE}
-        ${root}/cmake/cross_probe_stub.cpp)
-    set_target_properties(${PICO_FAMILY_NAME} PROPERTIES SUFFIX ".elf")
-    target_compile_features(${PICO_FAMILY_NAME} PRIVATE cxx_std_20)
-    target_link_libraries(${PICO_FAMILY_NAME} PRIVATE
-        ${PICO_FAMILY_CP_PACKAGE}_strict ${PICO_FAMILY_CP_LIBRARIES})
-    target_compile_options(${PICO_FAMILY_NAME} PRIVATE -fno-exceptions -fno-rtti)
-    target_link_options(${PICO_FAMILY_NAME} PRIVATE --specs=nosys.specs)
-    foreach(syscall IN LISTS _PICO_FAMILY_PROBE_SYSCALLS)
-        target_link_options(${PICO_FAMILY_NAME} PRIVATE
-            LINKER:--defsym=${syscall}=pico_family_probe_unsupported)
-    endforeach()
+    # House refuses a LIBRARIES keyword with no value.
+    set(libraries "")
+    if(PICO_FAMILY_CP_LIBRARIES)
+        set(libraries LIBRARIES ${PICO_FAMILY_CP_LIBRARIES})
+    endif()
+    house_cxx_add_cross_probe(${PICO_FAMILY_NAME}
+        PACKAGE ${PICO_FAMILY_CP_PACKAGE}
+        SOURCE ${PICO_FAMILY_CP_SOURCE} ${libraries})
 endfunction()
 
 # The commit and the dirty flag of the calling project's source, for an image's

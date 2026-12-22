@@ -696,29 +696,65 @@ def test_a_cross_probe_refuses_bad_arguments(repos, arguments, message):
     assert message in text
 
 
+def test_a_cross_probe_in_a_host_build_is_refused_by_house(repos):
+    template = PROBE.replace("if({prefix}_ENABLE_FIRMWARE_PROBE)", "if(TRUE)")
+    root, _ = product(
+        repos["base"] / "probeforward", repos["infra"], "probeforward",
+        {"template": template, "version": "1.0.0"},
+    )
+    (root / "probe.cpp").write_text("int main() { return 0; }\n")
+    done = configure(root)
+    text = " ".join((done.stdout + done.stderr).split())
+    assert done.returncode != 0, text
+    assert "house_cxx_add_cross_probe(probeforward_probe): this build is not" in text
+
+
+# A probe without a library of its own, and the settings a library that builds
+# its probe inside the SDK firmware tree uses.
+SDK_PROBE = PROBE.replace("\n        LIBRARIES {name}_headers)", ")").replace(
+    "house_cxx_common_settings(OFF)",
+    "house_cxx_common_settings(${{{prefix}_BUILD_FIRMWARE}})",
+).replace(
+    "house_cxx_add_strict_target({name}_strict LANGUAGES CXX)",
+    "house_cxx_add_strict_target({name}_strict\n"
+    "    VENDOR_SOURCES ${{{prefix}_BUILD_FIRMWARE}} LANGUAGES CXX)",
+)
+
+
 @pytest.mark.real_sdk
-def test_a_real_sdk_probe_links_with_no_warning_and_binds_the_syscalls(repos):
+@pytest.mark.parametrize(
+    ("name", "template"), [("probelink", PROBE), ("probevendor", SDK_PROBE)],
+)
+def test_a_real_sdk_probe_links_with_no_warning_and_binds_the_syscalls(
+    repos, name, template,
+):
     sdk = real_sdk()
-    root = probe_library(repos, "probelink")
+    assert SDK_PROBE.count("VENDOR_SOURCES") == 1
+    assert "LIBRARIES" not in SDK_PROBE
+    root, _ = product(
+        repos["base"] / name, repos["infra"], name,
+        {"template": template, "version": "1.0.0"},
+    )
+    (root / "probe.cpp").write_text("int main() { return 0; }\n")
     done = configure(root, "-GNinja", f"-DPICO_SDK_PATH={sdk}")
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
-    assert "probe=PROBELINK_ENABLE_FIRMWARE_PROBE=ON" in done.stdout
-    built = run("cmake", "--build", root / "build", "--target", "probelink_probe",
+    assert f"probe={name.upper()}_ENABLE_FIRMWARE_PROBE=ON" in done.stdout
+    built = run("cmake", "--build", root / "build", "--target", f"{name}_probe",
                 cwd=root, check=False)
     log = built.stdout + built.stderr
     assert built.returncode == 0, log[-3000:]
     assert "warning" not in log.lower(), log
     commands = run(
-        "ninja", "-t", "commands", "probelink_probe", cwd=root / "build",
+        "ninja", "-t", "commands", f"{name}_probe", cwd=root / "build",
     ).stdout
     for flag in ("-fno-exceptions", "-fno-rtti", "--specs=nosys.specs"):
         assert flag in commands, flag
     assert commands.count("--defsym=") == len(SYSCALLS)
-    elf = root / "build/probelink_probe.elf"
+    elf = root / f"build/{name}_probe.elf"
     assert elf.is_file()
     names = run("arm-none-eabi-nm", "--defined-only", elf, cwd=root).stdout
     defined = {line.split()[-1] for line in names.splitlines() if line.split()}
-    assert "pico_family_probe_unsupported" in defined
+    assert "house_cxx_probe_unsupported" in defined
     assert set(SYSCALLS) <= defined
     assert {"_sbrk", "_exit"} <= defined
 

@@ -66,8 +66,10 @@ the pinned House version against it. `pico_family_dependency`,
 `pico_family_make_available` and `pico_family_propagate_install` forward to
 House's `house_cxx_dependency`, `house_cxx_make_available` and
 `house_cxx_propagate_install`, so the family shares House's dependency registry
-and takes its messages and argument refusals. The module calls no private House
-helper. Its public entry points are
+and takes its messages and argument refusals.
+`pico_family_declare_probe_option` and `pico_family_add_cross_probe` forward to
+House's `house_cxx_declare_probe_option` and `house_cxx_add_cross_probe`, with
+one `SOURCE` file. The module calls no private House helper. Its public entry points are
 `pico_family_bootstrap`, `pico_family_init_sdk`, `pico_family_dependency`,
 `pico_family_make_available`, `pico_family_sdk_link_libraries`,
 `pico_family_sdk_config_snippet`, `pico_family_require_lwipopts_target`,
@@ -211,7 +213,9 @@ refusal/unavailable inputs, 3 ambiguity, 130 interrupt and 143 termination.
 padcheck's line protocol on the host: `tools/padcheck/line_protocol.hpp`, its
 GoogleTest cases in `tools/testing`, and six compile-fail probes, each of which
 discards one `[[nodiscard]]` result and passes only when the build fails with
-the exact diagnostic of the compiler in use and the call's own text. The C++
+the diagnostic of the compiler in use. GCC's diagnostic names the function.
+Clang's does not, so under Clang a second test of each probe passes only when the
+line quoted under the diagnostic is the discarded call. The C++
 builds with the pinned strict target and no suppression, and its package is
 built and tested, never installed. GoogleTest uses an existing
 `GTest::gtest_main` target or House's pinned fetch; a network-free build
@@ -426,6 +430,13 @@ modules, including the gates, may import House and are not covered.
   `test_the_examples_option_refuses_a_bad_call`;
   the examples option has the stated defaults, reads OFF on a host, also after a
   reconfigure, and refuses a bad call.
+- `test_cmake.py`: `test_a_cross_probe_refuses_bad_arguments`,
+  `test_a_cross_probe_in_a_host_build_is_refused_by_house`,
+  `test_the_probe_option_is_off_for_a_host_configure`,
+  `test_a_real_sdk_probe_links_with_no_warning_and_binds_the_syscalls`;
+  the probe helpers refuse bad arguments and forward to House, and with a real
+  SDK a probe links with no warning, also with the library's strict target taking
+  `VENDOR_SOURCES`; the last skips without the SDK.
 - `test_sdk_config.py`:
   `test_real_sdk_package_restores_the_installed_interface`;
   installed consumers restore recorded SDK links.
@@ -558,8 +569,10 @@ modules, including the gates, may import House and are not covered.
 `FieldsAreTakenInOrder`, `APrefixOutOfRangeOrSignedPinIsInvalid`,
 `AnOverlongLineIsDroppedAndTheNextIsRead`, and
 `TheLastCharacterThatFitsAndTheFirstThatDoesNot` check parsing and bounds.
-The six `pico_tooling_refuses_discarded_*` CTest cases check each nodiscard
-refusal against its compiler diagnostic and the call's own text.
+The six `pico_tooling_refuses_discarded_*` CTest cases, added by House's
+`house_cxx_add_refusal_test`, check each nodiscard refusal against its compiler
+diagnostic. Under Clang the six `*_at_the_call` cases check that the call quoted
+under the diagnostic is the row's.
 
 ### AR-15 verification
 
