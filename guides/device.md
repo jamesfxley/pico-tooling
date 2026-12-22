@@ -308,6 +308,25 @@ The firmware side is `device_test/include/pico_family/device_test.hpp`, with
 guide](../docs/usage-guide.md#cmake-entry-points) and [new-library
 guide](../docs/new-library.md#device-tests)).
 
+## Run records
+
+A committed measurement from a board is a run record, and states its conditions
+([EN-06.7](../house/standard/engineering/06-release-and-versioning.md)). It lives
+beside the program that produced it, in one of two forms:
+
+- A benchmark that writes JSON keeps its records in `baselines/`, named
+  `<board>-v<major>.<minor>-<profile>[-<variant>].json`, with a `README.md` that
+  lists them. `<board>` is the `PICO_BOARD` value, such as `pico2_w`, and
+  `<major>.<minor>` is the library release measured. `<variant>` names any other
+  condition that makes runs incomparable, such as `debug`.
+- Any other measurement is written up in `run-record.md`, with one section for
+  each `<major>.<minor>` release measured.
+
+A newer complete run of the same release, board, profile and variant replaces
+the record. The records of earlier releases stay unchanged, so that a release can
+be compared with the one before it. A run is never replaced because its result is
+unwelcome: state the reason for the replacement in the commit message.
+
 ## Protocol
 
 Each TCP connection carries one newline-delimited UTF-8 JSON request with
