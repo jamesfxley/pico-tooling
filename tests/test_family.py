@@ -144,7 +144,8 @@ def test_family_container_user_survives_repository_job_overrides(library):
 @pytest.mark.parametrize(
     ("name", "binary"),
     [("image.uf2", True), ("image.elf", True), ("image.elf.map", False),
-     ("image.bin", True), ("image.hex", True), ("image.dis", False)],
+     ("image.bin", True), ("image.hex", True), ("image.dis", False),
+     (".pico-device-proxy.json", False)],
 )
 def test_a_library_ignores_firmware_images_and_keeps_them_binary(
     library, name, binary,

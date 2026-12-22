@@ -57,6 +57,15 @@ house_cxx_add_strict_target(<name>_strict
     VENDOR_SOURCES ${<PREFIX>_BUILD_FIRMWARE} LANGUAGES CXX)
 ```
 
+`dev.py build` fails a tree that has no CTest test, unless its package mode says
+that it has none. Until the firmware tree has one, declare in `house.toml`:
+
+```toml
+[packages.root.modes]
+host = "build-test-install"
+firmware = "build-install"
+```
+
 ## Examples
 
 Firmware examples go in `examples/<example>/`, with an `examples/CMakeLists.txt`
@@ -136,7 +145,7 @@ which waits for the console, calls `check(<requirement ID>, <case-name>,
 passed, detail)` once per case, then `finish()`. It needs the settings
 under [firmware builds](#firmware-builds). See the [device
 guide](../guides/device.md#device-tests) for the output, the run command and
-the run record.
+what to record.
 
 ## Publication and first release
 

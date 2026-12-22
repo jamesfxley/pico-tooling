@@ -15,6 +15,8 @@ pinned by registry manifest digest. The family's `sync.files` include House's
 `.gitignore` and `.gitattributes`, and its overlays add the files a firmware
 build writes: `*.uf2`, `*.elf`, `*.elf.map`, `*.bin`, `*.hex` and `*.dis` are
 ignored, and `*.uf2`, `*.elf` and `*.hex` are binary, as House makes `*.bin`.
+The device proxy's connection file, `.pico-device-proxy.json`, is ignored,
+because it holds a token.
 No family row names the `online` group, so it runs weekly by House's default.
 Every library job container runs as root
 (`--user 0`), placed after any container options that the repository's own
@@ -358,7 +360,8 @@ modules, including the gates, may import House and are not covered.
 - `test_family.py`:
   `test_a_library_ignores_firmware_images_and_keeps_them_binary`,
   `test_the_family_syncs_the_git_files`;
-  Git ignores each firmware image file and treats the binary ones as binary,
+  Git ignores each firmware image file and the device proxy's connection file,
+  and treats the binary image files as binary,
   and synced-files fails a library whose ignore file differs.
 - `test_family.py`: `test_the_online_job_runs_weekly`;
   the online job runs on the schedule.

@@ -33,6 +33,7 @@ container = "ghcr.io/jamesfxley/pico-tooling@sha256:2be78b00b122fe64c18bd2a4900c
 container_user = "0"
 # A gate applies when its budget table is present.
 skip = { footprint = "no [[footprint]] table", symbols = "no [[symbols]] table" }
+
 # ThreadSanitizer cannot run under Docker's default seccomp filter (AR-2).
 # Two cells give every distinct test run (AR-2).
 [[ci.require]]
@@ -64,8 +65,10 @@ prepare = ["python3 dev.py build --tree firmware"]
 [sync]
 files = [".clang-format", ".clang-tidy", ".clangd", ".editorconfig", ".gitattributes", ".gitignore", ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/defect.yml", ".github/pull_request_template.md", ".github/workflows/ci.yml", ".devcontainer/devcontainer.json", "dev.py"]
 
-# What a firmware build writes, which House's base does not have.
+# What House's base does not have: the files a firmware build writes, and the
+# device proxy's connection file, which holds a token.
 [sync.overlay.gitignore]
+"Device proxy" = [".pico-device-proxy.json"]
 "Firmware images" = ["*.uf2", "*.elf", "*.elf.map", "*.bin", "*.hex", "*.dis"]
 
 [sync.overlay.gitattributes]
