@@ -227,7 +227,7 @@ built and tested, never installed. GoogleTest uses an existing
 provides that target first.
 
 **AR-15** — `host/setup-dev-distro.ps1` provisions a new amd64 WSL distro
-(default pico-dev) from the pinned Canonical Ubuntu WSL image, verifying its
+(default `dev`) from the pinned Canonical Ubuntu WSL image, verifying its
 SHA-256 before installation. It refuses an existing name/directory or non-NAT
 networkingMode before installation. It runs unelevated, copies
 `host/in-dev-distro.sh` through UNC, provisions the pinned Docker Engine, user
@@ -289,22 +289,22 @@ that name is replaced and named in the output, with creation/replacement
 performed in one elevated child. -NoFirewall skips the operation for CI. A
 refused or timed-out proxy connection exits 2 with one line naming host:port and
 the installed start-device-proxy.ps1 launcher to run on Windows before device
-commands; no token or retry. The launcher checks the pico-dev distro, Docker
-service, gateway and rule, then starts the installed proxy on Windows' WSL NAT
-address. With -Distro the proxy checks every three seconds for any configured
-workspace's running dev container. It waits at most 300 seconds for the first,
-then exits normally when none is running, removing connection files and closing
-sessions. An injected container query supports no-WSL CI tests. Without -Distro
-it runs until stopped. `-Remove` stops/removes that installation and connection
-files and the firewall rule while preserving configuration and allow-list. No
-devcontainer platform logic starts the proxy. Host `-List` uses the request
-handler's enumeration once, prints board details and exits without listening,
-serial access or copying. Setup refuses unexpected config-directory entries
-before any mutation. For a bootloader drive, it starts at the disk drive's
-PNPDeviceID and follows DEVPKEY_Device_Parent through at most four parent links,
-stopping at the first identifier accepted by Get-UsbSerial. No disk-instance
-suffix is parsed. An unresolved drive has an empty serial and is never listed as
-allowed or matched by a load.
+commands; no token or retry. The launcher checks the distro that `-Distro` names
+(default `dev`), its Docker service, gateway and rule, then starts the installed
+proxy on Windows' WSL NAT address. With -Distro the proxy checks every three
+seconds for any configured workspace's running dev container. It waits at most
+300 seconds for the first, then exits normally when none is running, removing
+connection files and closing sessions. An injected container query supports
+no-WSL CI tests. Without -Distro it runs until stopped. `-Remove` stops/removes
+that installation and connection files and the firewall rule while preserving
+configuration and allow-list. No devcontainer platform logic starts the proxy.
+Host `-List` uses the request handler's enumeration once, prints board details
+and exits without listening, serial access or copying. Setup refuses unexpected
+config-directory entries before any mutation. For a bootloader drive, it starts
+at the disk drive's PNPDeviceID and follows DEVPKEY_Device_Parent through at
+most four parent links, stopping at the first identifier accepted by
+Get-UsbSerial. No disk-instance suffix is parsed. An unresolved drive has an
+empty serial and is never listed as allowed or matched by a load.
 
 **AR-18** — The repository's wheel contains only the `pico_tooling` package. In
 an environment with only the standard library and that wheel installed,

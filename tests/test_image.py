@@ -282,6 +282,13 @@ def test_no_image_revision_argument_is_required():
     assert "PICO_TOOLING_REVISION" not in DOCKERFILE
 
 
+def test_the_distro_setup_and_the_launcher_default_to_the_same_distro():
+    # A setup run with no -Distro leaves the launcher usable with none (AR-15).
+    for script in ("host/setup-dev-distro.ps1", "host/start-device-proxy.ps1"):
+        text = (ROOT / script).read_text(encoding="utf-8")
+        assert re.findall(r'\$Distro = "([^"]*)"', text) == ["dev"], script
+
+
 def test_the_distro_setup_inputs_are_pinned_and_the_shell_is_carried():
     # Setup needs no Desktop export or additional source repository (AR-15).
     setup = (ROOT / "host/setup-dev-distro.ps1").read_text(encoding="utf-8")

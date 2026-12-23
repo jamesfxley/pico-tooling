@@ -2,7 +2,7 @@
 # This needs Windows PowerShell 5.1; run unelevated with WSL installed (AR-15).
 param(
     [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]*$')]
-    [string] $Distro = "pico-dev",
+    [string] $Distro = "dev",
     [string] $User = ($env:USERNAME.ToLower() -replace '[^a-z0-9_-]', ''),
     [string] $Image
 )
