@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// This probe compiles in every build with PROBE undefined (BR-1). Each
+// This probe compiles in every build with PROBE undefined (AR-14). Each
 // PROBE value discards one [[nodiscard]] result, which must not compile.
 
 #include <cstdint>

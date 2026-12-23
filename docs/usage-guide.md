@@ -12,7 +12,7 @@ From this repository, report pins across explicitly named libraries (AR-5) or
 scaffold a new library (AR-7):
 
 ```text
-python3 -m pico_tooling report util=../pico-util logging=../pico-logging@HEAD
+python3 -m pico_tooling report util=../emb-util logging=../pico-logging@HEAD
 python3 -m pico_tooling scaffold ../pico-new --name pico-new \
     --infra-repository https://github.com/jamesfxley/pico-tooling.git --lang cxx
 ```
@@ -151,8 +151,7 @@ unrecognised arguments, and a keyword given no value, with a `FATAL_ERROR`
 naming the call. A family library declares `cmake_minimum_required(VERSION
 3.26)`:
 `pico_family_bootstrap` refuses an older CMake and names the reason, which is
-that `$<BUILD_LOCAL_INTERFACE:>` was added in 3.26. House's generic C++
-template declares 3.24, so a library written from it raises its own minimum.
+that `$<BUILD_LOCAL_INTERFACE:>` was added in 3.26.
 
 | Entry point | Behaviour and contract |
 |---|---|
@@ -164,25 +163,14 @@ template declares 3.24, so a library written from it raises its own minimum.
 | `pico_family_sdk_config_snippet(<out-var> TARGETS <target>...)` | Writes the recorded SDK links beneath the current build directory and returns its path. Package and imported namespace are `PROJECT_NAME`. Pass the path as House’s `CONFIG_SNIPPET`; the consumer initialises the SDK before `find_package`. With no recorded links the snippet is empty |
 | `pico_family_require_lwipopts_target(<library> [FALLBACK <target>])` | A macro that requires the application to name the one target carrying `lwipopts.h` in the cache variable `PICO_LWIPOPTS_TARGET`. The refusal names the library and, with `FALLBACK`, the standalone command |
 | `pico_family_declare_profile(<PREFIX> NAME <name> DEFAULT <value> VALUES <value>... [DOC <text>])` | Declares the whole-build sizing profile `<PREFIX>_<NAME>` as a cached string restricted to the listed values; a value outside the set, including an empty one, is refused naming the set. A second declaration of the same variable with a different default or value set, from another library, is fatal and names both directories; an identical one is a no-op |
-| `pico_family_declare_probe_option(<PREFIX>)` | A macro. Declares `<PREFIX>_ENABLE_FIRMWARE_PROBE`, on only for a top-level cross-compiling configure, so the probe is built exactly when its question is meaningful |
-| `pico_family_add_cross_probe(<target> PACKAGE <package> SOURCE <file> [LIBRARIES <target>...])` | A freestanding cross-compiled executable with the suffix `.elf`, built from `SOURCE` and the shared stub, linked to `<package>_strict` and `LIBRARIES`, with C++20, no exceptions, no RTTI and `--specs=nosys.specs`. The 21 libnosys syscall names are bound to the stub as described below. It needs the context's `PICO_FAMILY_ROOT`, so a library calls it after its bootstrap. `PACKAGE` and `SOURCE` are required |
+| `pico_family_declare_examples_option(<PREFIX>)` | A macro, after `pico_family_bootstrap` and `project()`. Declares `<PREFIX>_ENABLE_EXAMPLES` ("Build the firmware examples"), on by default only for a top-level firmware build; a dependency's examples stay off unless its option is set. In a build without firmware the variable reads OFF in the caller's scope whatever the cache holds, a status line says so if the cache asked for the examples, and the configure succeeds. Extra arguments, a call before `pico_family_bootstrap` or `project()` and a call from a subdirectory are refused |
+| `pico_family_declare_probe_option(<PREFIX>)` | A macro that forwards to House's `house_cxx_declare_probe_option`. Declares `<PREFIX>_ENABLE_FIRMWARE_PROBE`, on only for a top-level cross-compiling configure, so the probe is built exactly when its question is meaningful |
+| `pico_family_add_cross_probe(<target> PACKAGE <package> SOURCE <file> [LIBRARIES <target>...])` | Forwards to House's `house_cxx_add_cross_probe`, with one `SOURCE`. A freestanding cross-compiled executable with the suffix `.elf`, linked to `<package>_strict` and `LIBRARIES` without an SDK. `PACKAGE` and `SOURCE` are required, and House refuses a build that does not cross-compile |
 | `pico_family_add_device_test(<name> PACKAGE <package> SOURCES <file>... [LIBRARIES <target>...])` | A firmware executable and its `.uf2`, for a device test (AR-17). Outside a firmware build it stops with a message naming the call. It applies `-Werror` to `SOURCES`, links `<package>_strict`, the interface target `pico_family_device_test` (the header `pico_family/device_test.hpp`; the function creates it and it is not installed), `pico_stdlib` and `LIBRARIES`, enables USB stdio, disables UART stdio, and defines the image's identity: its name, `PROJECT_VERSION`, `PICO_BOARD`, the configure-time commit of the project's source and a dirty flag (`unknown` without git). The package's strict target takes `VENDOR_SOURCES` in a firmware build, so the SDK's sources do not get `-Werror`. `PACKAGE` and `SOURCES` are required |
 | `pico_family_propagate_install(<PREFIX> <dependency prefix>...)` | Forwards to House's `house_cxx_propagate_install`. When `<PREFIX>_ENABLE_INSTALL` is on it forces each `<dependency prefix>_ENABLE_INSTALL` on, so installing a library installs the dependencies its export names. At least one dependency is required |
 
-A cross probe links no SDK library. Its C library system calls use libnosys
-stubs that warn at link time. The probe binds 21 names to the stub in
-`cmake/cross_probe_stub.cpp` with
-`LINKER:--defsym=<name>=pico_family_probe_unsupported`. The source declares no
-name fixed by the C library and needs no suppression. `_sbrk` and `_exit` stay
-with nosys. The GNU ld manual, "Command-line Options",
-`--defsym=symbol=expression`
-(<https://sourceware.org/binutils/docs-2.45/ld/Options.html>), says the option
-creates "a global symbol in the output file, containing the absolute address
-given by expression" and that the expression may be the name of an existing
-symbol. The image's `arm-none-eabi-ld` is GNU ld 2.45.50.20251209, a
-development snapshot after 2.45, so the 2.45 manual is the nearest published
-one. The manual does not say what a call through a name bound to a function
-does at run time. That behaviour is UNCONFIRMED. A probe is never run.
+House's [cross builds and probes](../house/cxx/README.md#cross-builds-and-probes)
+says what a cross probe compiles and links.
 
 ### Installed SDK links
 

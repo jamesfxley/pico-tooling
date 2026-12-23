@@ -97,7 +97,7 @@ endfunction()
 # turn a host build into firmware. At top level a firmware build validates the
 # SDK and imports it once. Any board the SDK defines is accepted; the SDK
 # refuses one it cannot find, and PLATFORM and CYW43 refuse a board the library
-# cannot run on. As a dependency it takes the parent's SDK and board (BR-12) and
+# cannot run on. As a dependency it takes the parent's SDK and board (AR-6) and
 # never imports a second SDK.
 macro(pico_family_bootstrap PICO_FAMILY_PREFIX)
     if(CMAKE_VERSION VERSION_LESS PICO_FAMILY_MINIMUM_CMAKE)
@@ -164,7 +164,7 @@ macro(_pico_family_import_sdk)
         endif()
         if(NOT DEFINED PICO_BOARD OR PICO_BOARD STREQUAL "")
             # The SDK reads the environment's PICO_BOARD when no variable is
-            # set. A default would select another board (BR-6).
+            # set. A default would select another board.
             if(NOT "$ENV{PICO_BOARD}" STREQUAL ""
                AND NOT "$ENV{PICO_BOARD}" STREQUAL "pico2_w")
                 message(FATAL_ERROR
@@ -376,7 +376,7 @@ macro(pico_family_require_lwipopts_target PICO_FAMILY_LIBRARY)
     endif()
 endmacro()
 
-# Installing a library installs the dependencies its export names (IR-6).
+# Installing a library installs the dependencies its export names (AR-6).
 # Forwards to house_cxx_propagate_install; each prefix names a dependency's
 # <PREFIX>_ENABLE_INSTALL option.
 function(pico_family_propagate_install PICO_FAMILY_PREFIX)
@@ -431,31 +431,48 @@ function(pico_family_declare_profile PICO_FAMILY_PREFIX)
     endif()
 endfunction()
 
-# Declare <PREFIX>_ENABLE_FIRMWARE_PROBE: the cross-compiled probe image a
-# footprint or symbol gate measures. On only for a top-level cross build.
-macro(pico_family_declare_probe_option PICO_FAMILY_PREFIX)
-    _pico_family_no_extra_arguments("pico_family_declare_probe_option" ${ARGN})
-    set(${PICO_FAMILY_PREFIX}_ENABLE_FIRMWARE_PROBE_DEFAULT OFF)
-    if(PROJECT_IS_TOP_LEVEL AND CMAKE_CROSSCOMPILING)
-        set(${PICO_FAMILY_PREFIX}_ENABLE_FIRMWARE_PROBE_DEFAULT ON)
+# Declare <PREFIX>_ENABLE_EXAMPLES, on only for a top-level firmware build. The
+# examples need the SDK, so without firmware the caller reads OFF whatever the
+# cache holds (AR-6). Call it after pico_family_bootstrap() and project().
+macro(pico_family_declare_examples_option PICO_FAMILY_PREFIX)
+    _pico_family_no_extra_arguments(
+        "pico_family_declare_examples_option(${PICO_FAMILY_PREFIX})" ${ARGN})
+    if(NOT DEFINED ${PICO_FAMILY_PREFIX}_BUILD_FIRMWARE)
+        message(FATAL_ERROR
+            "pico_family_declare_examples_option(${PICO_FAMILY_PREFIX}): call "
+            "pico_family_bootstrap(${PICO_FAMILY_PREFIX}) first")
     endif()
-    option(${PICO_FAMILY_PREFIX}_ENABLE_FIRMWARE_PROBE
-        "Build the cross-compiled probe image"
-        ${${PICO_FAMILY_PREFIX}_ENABLE_FIRMWARE_PROBE_DEFAULT})
+    # Before project(), PROJECT_IS_TOP_LEVEL is unset or a parent's.
+    if(NOT "${PROJECT_SOURCE_DIR}" STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
+        message(FATAL_ERROR
+            "pico_family_declare_examples_option(${PICO_FAMILY_PREFIX}): call it "
+            "after project(), in the same CMakeLists.txt")
+    endif()
+    set(PICO_FAMILY_EXAMPLES_DEFAULT OFF)
+    if(PROJECT_IS_TOP_LEVEL AND ${PICO_FAMILY_PREFIX}_BUILD_FIRMWARE)
+        set(PICO_FAMILY_EXAMPLES_DEFAULT ON)
+    endif()
+    option(${PICO_FAMILY_PREFIX}_ENABLE_EXAMPLES "Build the firmware examples"
+        ${PICO_FAMILY_EXAMPLES_DEFAULT})
+    if(NOT ${PICO_FAMILY_PREFIX}_BUILD_FIRMWARE)
+        if(${PICO_FAMILY_PREFIX}_ENABLE_EXAMPLES)
+            message(STATUS "pico family: ${PICO_FAMILY_PREFIX}_ENABLE_EXAMPLES "
+                "needs a firmware build; the examples are not built")
+        endif()
+        set(${PICO_FAMILY_PREFIX}_ENABLE_EXAMPLES OFF)
+    endif()
 endmacro()
 
-# These libnosys stubs warn at link time. --defsym binds each name to
-# cross_probe_stub.cpp's stub without a C++ declaration of a C library name.
-# GNU ld documents binding a symbol to an existing symbol's address:
-# https://sourceware.org/binutils/docs-2.45/ld/Options.html (--defsym).
-# Calls through a bound function name are UNCONFIRMED; probes never run.
-# _sbrk and _exit stay with nosys.
-set(_PICO_FAMILY_PROBE_SYSCALLS _chown _close _execve _fork _fstat _getentropy
-    _getpid _gettimeofday _isatty _kill _link _lseek _open _read _readlink _stat
-    _symlink _times _unlink _wait _write)
+# Declare <PREFIX>_ENABLE_FIRMWARE_PROBE, the cross-compiled probe image a
+# footprint or symbol gate measures: house_cxx_declare_probe_option.
+macro(pico_family_declare_probe_option PICO_FAMILY_PREFIX)
+    _pico_family_no_extra_arguments("pico_family_declare_probe_option" ${ARGN})
+    house_cxx_declare_probe_option(${PICO_FAMILY_PREFIX})
+endmacro()
 
 # A freestanding cross-compiled image that exists to be measured and to prove the
-# headers stand alone. Nothing runs it.
+# headers stand alone: house_cxx_add_cross_probe. SOURCE is one file here, so
+# the arguments are checked before they are passed on.
 function(pico_family_add_cross_probe PICO_FAMILY_NAME)
     cmake_parse_arguments(PICO_FAMILY_CP "" "PACKAGE;SOURCE" "LIBRARIES" ${ARGN})
     _pico_family_check_arguments(PICO_FAMILY_CP
@@ -464,19 +481,14 @@ function(pico_family_add_cross_probe PICO_FAMILY_NAME)
         message(FATAL_ERROR "pico_family_add_cross_probe(${PICO_FAMILY_NAME}): "
             "PACKAGE and SOURCE are both required")
     endif()
-    get_property(root GLOBAL PROPERTY PICO_FAMILY_ROOT)
-    add_executable(${PICO_FAMILY_NAME} ${PICO_FAMILY_CP_SOURCE}
-        ${root}/cmake/cross_probe_stub.cpp)
-    set_target_properties(${PICO_FAMILY_NAME} PROPERTIES SUFFIX ".elf")
-    target_compile_features(${PICO_FAMILY_NAME} PRIVATE cxx_std_20)
-    target_link_libraries(${PICO_FAMILY_NAME} PRIVATE
-        ${PICO_FAMILY_CP_PACKAGE}_strict ${PICO_FAMILY_CP_LIBRARIES})
-    target_compile_options(${PICO_FAMILY_NAME} PRIVATE -fno-exceptions -fno-rtti)
-    target_link_options(${PICO_FAMILY_NAME} PRIVATE --specs=nosys.specs)
-    foreach(syscall IN LISTS _PICO_FAMILY_PROBE_SYSCALLS)
-        target_link_options(${PICO_FAMILY_NAME} PRIVATE
-            LINKER:--defsym=${syscall}=pico_family_probe_unsupported)
-    endforeach()
+    # House refuses a LIBRARIES keyword with no value.
+    set(libraries "")
+    if(PICO_FAMILY_CP_LIBRARIES)
+        set(libraries LIBRARIES ${PICO_FAMILY_CP_LIBRARIES})
+    endif()
+    house_cxx_add_cross_probe(${PICO_FAMILY_NAME}
+        PACKAGE ${PICO_FAMILY_CP_PACKAGE}
+        SOURCE ${PICO_FAMILY_CP_SOURCE} ${libraries})
 endfunction()
 
 # The commit and the dirty flag of the calling project's source, for an image's

@@ -11,7 +11,14 @@ unavailable. Only the infrastructure repository, with neither pico.toml nor an
 infra pin, reports the library gates not applicable. A family reference imports
 gates, the firmware tree, CI preparation and devcontainer overlay from
 family.toml. family.toml names the CI job image: the published family image,
-pinned by registry manifest digest. Every library job container runs as root
+pinned by registry manifest digest. The family's `sync.files` include House's
+`.gitignore` and `.gitattributes`, and its overlays add the files a firmware
+build writes: `*.uf2`, `*.elf`, `*.elf.map`, `*.bin`, `*.hex` and `*.dis` are
+ignored, and `*.uf2`, `*.elf` and `*.hex` are binary, as House makes `*.bin`.
+The device proxy's connection file, `.pico-device-proxy.json`, is ignored,
+because it holds a token.
+No family row names the `online` group, so it runs weekly by House's default.
+Every library job container runs as root
 (`--user 0`), placed after any container options that the repository's own
 require rows declare. The family's build and lint job containers run without a
 seccomp filter: ThreadSanitizer needs `personality(ADDR_NO_RANDOMIZE)`, which
@@ -22,6 +29,8 @@ Release with `thread`: the host tree takes no sanitizer flags and the sanitize
 tree always builds Debug (House AR-22), so these two give every distinct test
 run. The family's firmware row prepares by building the firmware tree alone;
 for the default board, the build row's gates check that tree's warnings.
+For a listed board, the firmware tree gives clang-tidy the system include
+directories of the multilib that a build for that board uses.
 
 **AR-3** — The freshness gate compares the infra pin with the highest `vX.Y.Z`
 release tag, comparing the numbers of the version and not their text. A release
@@ -59,16 +68,24 @@ the pinned House version against it. `pico_family_dependency`,
 `pico_family_make_available` and `pico_family_propagate_install` forward to
 House's `house_cxx_dependency`, `house_cxx_make_available` and
 `house_cxx_propagate_install`, so the family shares House's dependency registry
-and takes its messages and argument refusals. The module calls no private House
-helper. Its public entry points are
+and takes its messages and argument refusals.
+`pico_family_declare_probe_option` and `pico_family_add_cross_probe` forward to
+House's `house_cxx_declare_probe_option` and `house_cxx_add_cross_probe`, with
+one `SOURCE` file. The module calls no private House helper. Its public entry points are
 `pico_family_bootstrap`, `pico_family_init_sdk`, `pico_family_dependency`,
 `pico_family_make_available`, `pico_family_sdk_link_libraries`,
 `pico_family_sdk_config_snippet`, `pico_family_require_lwipopts_target`,
 `pico_family_propagate_install`, `pico_family_declare_profile`,
-`pico_family_declare_probe_option` and `pico_family_add_cross_probe`; the usage
-guide gives each signature, behaviour and refusal, and the helper tests exercise
-them without an SDK. The generated bootstrap selects the context through the
-private `_pico_family_context`, which no library calls. Firmware builds default
+`pico_family_declare_examples_option`, `pico_family_declare_probe_option` and
+`pico_family_add_cross_probe`; the usage guide gives each signature, behaviour
+and refusal, and the helper tests exercise them without an SDK.
+`<PREFIX>_ENABLE_EXAMPLES` is on by default only for a top-level firmware build.
+In a build without firmware the caller reads it as OFF whatever the cache holds,
+a status line says so when the cache asks for the examples, and the configure
+succeeds. The declaration refuses extra arguments, a call before
+`pico_family_bootstrap` or `project()` and a call from a subdirectory. The
+generated bootstrap selects the context through the private
+`_pico_family_context`, which no library calls. Firmware builds default
 only from the `PICO_SDK_PATH` CMake variable; the top level imports and
 initialises the SDK once; a dependency takes its parent's SDK and board. The top
 level accepts any board the SDK defines, and `PLATFORM` and `CYW43` refuse a
@@ -86,8 +103,12 @@ routes file. The scaffold writes pico.toml and the generated bootstrap, with no
 adapter directory. Its single commit records the distribution URL without a
 local checkout URL in history. The name determines the README title and CMake
 project, package and target identifiers (hyphens become underscores), and the
-uppercase option prefix. AGENTS.md describes a library. C++ repositories declare
-product pins directly in CMake.
+uppercase option prefix. A C++ scaffold gives those names to the sources, header
+paths, namespace, test files and version test suite of House's template, and
+formats the result. A name that is a file of the template is refused before
+anything is written.
+AGENTS.md describes a library. C++ repositories declare product pins directly in
+CMake.
 
 **AR-8** — Withdrawn: shared-layer independence is governed by EN-00.8 and
 review rather than a family terms scanner.
@@ -197,7 +218,9 @@ refusal/unavailable inputs, 3 ambiguity, 130 interrupt and 143 termination.
 padcheck's line protocol on the host: `tools/padcheck/line_protocol.hpp`, its
 GoogleTest cases in `tools/testing`, and six compile-fail probes, each of which
 discards one `[[nodiscard]]` result and passes only when the build fails with
-the exact diagnostic of the compiler in use and the call's own text. The C++
+the diagnostic of the compiler in use. GCC's diagnostic names the function.
+Clang's does not, so under Clang a second test of each probe passes only when the
+line quoted under the diagnostic is the discarded call. The C++
 builds with the pinned strict target and no suppression, and its package is
 built and tested, never installed. GoogleTest uses an existing
 `GTest::gtest_main` target or House's pinned fetch; a network-free build
@@ -223,7 +246,9 @@ counting down the remaining time so the wait cannot wrap, then prints
 `device-test: PASS (<n> cases)` or `device-test: FAIL (<reason>)` and then idles;
 `report()` prints the same last line and returns whether the run passed. The run
 fails when a case failed (`<k> of <n> failed`), when no case ran (`no cases`),
-when a case's requirement is not an ID of the shape `[A-Z][A-Z0-9]*-[0-9]+`
+when a case's requirement is neither an ID of the shape `[A-Z][A-Z0-9]*-[0-9]+`
+nor `<package>:<ID>`, the form for a requirement that another package owns, with
+one colon and a package of the shape `[a-z][a-z0-9_-]*`
 (`case <i> does not start with a requirement ID`, the first such case, which also
 prints as `FAIL`), when the image names a dirty tree (`dirty source`) and when it
 names no commit (`source commit unknown`); several reasons join with `; `. A line
@@ -336,12 +361,28 @@ modules, including the gates, may import House and are not covered.
   `test_library_jobs_inherit_the_pinned_family_image`;
   every library job container uses the digest-pinned family image.
 - `test_family.py`:
+  `test_a_library_ignores_firmware_images_and_keeps_them_binary`,
+  `test_the_family_syncs_the_git_files`;
+  Git ignores each firmware image file and the device proxy's connection file,
+  and treats the binary image files as binary,
+  and synced-files fails a library whose ignore file differs.
+- `test_family.py`: `test_the_online_job_runs_weekly`;
+  the online job runs on the schedule.
+- `test_family.py`:
   `test_family_container_user_survives_repository_job_overrides`;
   the root job user survives repository require rows and follows their options.
 - `test_family.py`:
   `test_family_sanitizer_jobs_run_without_a_seccomp_filter`;
   inherited build and lint jobs run unconfined and other jobs keep the default
   filter.
+- `test_tree_profiles.py`:
+  `test_clang_tidy_gets_the_system_includes_of_the_boards_multilib`;
+  each listed board's flags reach the compiler that is asked for the
+  directories.
+- `test_cmake.py`:
+  `test_the_tidy_includes_are_those_of_a_real_pico2_w_builds_multilib`;
+  with a real SDK, the directories for `pico2_w` equal those that the flags of a
+  real compile command select; skips without the SDK.
 - `test_family.py`:
   `test_family_build_and_firmware_rows_skip_repeated_work`;
   inherited build jobs run the two distinct cells and the firmware job builds
@@ -388,6 +429,21 @@ modules, including the gates, may import House and are not covered.
 - `test_cmake.py`:
   `test_the_family_module_calls_no_private_house_helper`;
   the helper uses no private House call.
+- `test_cmake.py`:
+  `test_examples_default_on_only_for_a_firmware_build`,
+  `test_a_host_build_reads_examples_off_whatever_the_cache_holds`,
+  `test_a_dependencys_examples_stay_off_unless_its_option_is_set`,
+  `test_the_examples_option_refuses_a_bad_call`,
+  `test_the_examples_option_refuses_another_projects_directory`;
+  the examples option has the stated defaults, reads OFF on a host, also after a
+  reconfigure, and refuses a bad call.
+- `test_cmake.py`: `test_a_cross_probe_refuses_bad_arguments`,
+  `test_a_cross_probe_in_a_host_build_is_refused_by_house`,
+  `test_the_probe_option_is_off_for_a_host_configure`,
+  `test_a_real_sdk_probe_links_with_no_warning_and_binds_the_syscalls`;
+  the probe helpers refuse bad arguments and forward to House, and with a real
+  SDK a probe links with no warning, also with the library's strict target taking
+  `VENDOR_SOURCES`; the last skips without the SDK.
 - `test_sdk_config.py`:
   `test_real_sdk_package_restores_the_installed_interface`;
   installed consumers restore recorded SDK links.
@@ -495,6 +551,11 @@ modules, including the gates, may import House and are not covered.
   `test_several_images_are_listed_not_guessed`;
   ambiguous images are listed without guessing.
 
+- On hardware, validate reset to BOOTSEL, load, application reconnect and
+  physical board identity. A blank board requires its BOOTSEL button and
+  `--no-touch`; software reset requires the SDK's USB stdio baud-reset support.
+  The fake-proxy tests establish client sequencing, not physical device action.
+
 ### AR-13 verification
 
 - `test_device_proxy.py`:
@@ -514,14 +575,20 @@ modules, including the gates, may import House and are not covered.
   `test_named_port_waits_after_disconnect_until_agent_deadline`;
   reconnect waiting obeys the agent deadline.
 
+- On hardware, validate real 115200-baud console delivery and reconnection to
+  the same board. Physical serial mapping and the hardware stream need a board
+  run.
+
 ### AR-14 verification
 
 `tools/testing/line_protocol_test.cpp` supplies the LineProtocol tests:
 `FieldsAreTakenInOrder`, `APrefixOutOfRangeOrSignedPinIsInvalid`,
 `AnOverlongLineIsDroppedAndTheNextIsRead`, and
 `TheLastCharacterThatFitsAndTheFirstThatDoesNot` check parsing and bounds.
-The six `pico_tooling_refuses_discarded_*` CTest cases check each nodiscard
-refusal against its compiler diagnostic and the call's own text.
+The six `pico_tooling_refuses_discarded_*` CTest cases, added by House's
+`house_cxx_add_refusal_test`, check each nodiscard refusal against its compiler
+diagnostic. Under Clang the six `*_at_the_call` cases check that the call quoted
+under the diagnostic is the row's.
 
 ### AR-15 verification
 
@@ -538,6 +605,12 @@ refusal against its compiler diagnostic and the call's own text.
   `test_proxy_connect_failure_names_endpoint_and_launcher_once`;
   refusal or timeout names the endpoint and launcher without retry.
 
+- On Windows with WSL, execute the distro setup, the proxy setup, the firewall
+  operation and the proxy's lifetime. Script inventory and parsing do not
+  establish a manual host execution.
+- On hardware, validate the proxy's serial-to-port and bootloader-drive mapping.
+  Physical serial mapping needs host execution and a connected board.
+
 ### AR-16 verification
 
 `tools/testing/device_test_test.cpp` supplies the DeviceTest tests over
@@ -552,10 +625,15 @@ without `-dirty` and `unknown`; `ACheckPrintsItsLineAtOnce` and
 `AllCasesPassingEndsInPassWithTheCountUnlessTheSourceFails`,
 `FailedCasesAreCountedOfAll`, `NoCasesFails`,
 `ARequirementThatIsNotAnIdFailsTheCaseAndNamesIt`,
-`ARequirementThatIsAnIdPasses` and `SeveralReasonsJoinWithASemicolon` check the
+`ARequirementThatIsAnIdPasses`, which also takes `<package>:<ID>` and prints it
+as given, and `SeveralReasonsJoinWithASemicolon` check the
 last line and each FAIL reason; the dirty-tree and no-git builds check `dirty
 source` and `source commit unknown`. `finish()` never returns, so it is compiled,
 not run.
+
+On a board, validate that `Run` waits for the USB console and that its lines
+reach a console opened by `device flash --console`. The host test uses
+declarations of the SDK calls, not the SDK's stdio on a board.
 
 ### AR-17 verification
 
@@ -569,6 +647,10 @@ not run.
   with a real SDK (`PICO_FAMILY_TEST_SDK`) an image using the header builds with
   no warning and carries the name, version, board, commit and dirty flag; these
   skip without the SDK.
+
+- On a board, validate that an image built by the helper flashes, runs and
+  prints its identity. The CMake tests build the image and check its
+  definitions; they do not run it.
 
 ### AR-18 verification
 
@@ -593,5 +675,9 @@ not run.
 AR-7 scaffold controls: `test_scaffold_history_records_only_the_distribution_url`
 checks every committed .gitmodules using a distinct non-local URL;
 `test_scaffold_name_defines_the_cmake_package_and_targets` checks the named
-project, prefix, package, targets and title;
+project, prefix, package, targets, title, documents and version test suite;
+`test_a_name_of_a_template_file_is_refused` checks that no template file is lost;
+`test_the_guides_snippets_pass_every_check` applies the new-library
+guide's snippets for firmware, examples and refused boards to a scaffold with a
+real SDK and runs `check`; it skips without an SDK;
 `test_scaffold_instructions_describe_a_library` checks the repository role.

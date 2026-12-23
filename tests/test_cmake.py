@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from pico_tooling import profiles
 from tests.conftest import (
     ROOT,
     STANDARD_URL,
@@ -94,6 +95,7 @@ pico_family_init_sdk(${{{prefix}_BUILD_FIRMWARE}})
 house_cxx_common_settings(OFF)
 house_cxx_add_strict_target({name}_strict LANGUAGES CXX)
 add_library({name}_headers INTERFACE)
+target_compile_definitions({name}_headers INTERFACE PROBE_LIBRARY)
 pico_family_declare_probe_option({prefix})
 if({prefix}_ENABLE_FIRMWARE_PROBE)
     pico_family_add_cross_probe({name}_probe PACKAGE {name} SOURCE probe.cpp
@@ -125,6 +127,13 @@ int main() {
     run.finish();
 }
 """
+EXAMPLES = PRODUCT.replace(
+    "add_library({name} INTERFACE)\n",
+    """pico_family_declare_examples_option({prefix})
+message(STATUS "{name} examples=${{{prefix}_ENABLE_EXAMPLES}}")
+add_library({name} INTERFACE)
+""",
+)
 CONSUMER = """\
 cmake_minimum_required(VERSION 3.26)
 project(consumer LANGUAGES CXX)
@@ -538,7 +547,7 @@ def library(base, infra, name, version, value):
         base / f"{name}-package", infra, name,
         {"template": LIBRARY, "version": version},
     )
-    (root / "include" / name).mkdir(parents=True)
+    (root / "include" / name).mkdir(parents=True, exist_ok=True)
     (root / "src").mkdir(exist_ok=True)
     (root / f"include/{name}/core.hpp").write_text(
         f"#pragma once\nint {name}_value();\n",
@@ -688,31 +697,198 @@ def test_a_cross_probe_refuses_bad_arguments(repos, arguments, message):
     assert message in text
 
 
+def test_a_cross_probe_in_a_host_build_is_refused_by_house(repos):
+    template = PROBE.replace("if({prefix}_ENABLE_FIRMWARE_PROBE)", "if(TRUE)")
+    root, _ = product(
+        repos["base"] / "probeforward", repos["infra"], "probeforward",
+        {"template": template, "version": "1.0.0"},
+    )
+    (root / "probe.cpp").write_text("int main() { return 0; }\n")
+    done = configure(root)
+    text = " ".join((done.stdout + done.stderr).split())
+    assert done.returncode != 0, text
+    assert "house_cxx_add_cross_probe(probeforward_probe): this build is not" in text
+
+
+# A probe without a library of its own, and the settings a library that builds
+# its probe inside the SDK firmware tree uses.
+SDK_PROBE = PROBE.replace("\n        LIBRARIES {name}_headers)", ")").replace(
+    "house_cxx_common_settings(OFF)",
+    "house_cxx_common_settings(${{{prefix}_BUILD_FIRMWARE}})",
+).replace(
+    "house_cxx_add_strict_target({name}_strict LANGUAGES CXX)",
+    "house_cxx_add_strict_target({name}_strict\n"
+    "    VENDOR_SOURCES ${{{prefix}_BUILD_FIRMWARE}} LANGUAGES CXX)",
+)
+
+
 @pytest.mark.real_sdk
-def test_a_real_sdk_probe_links_with_no_warning_and_binds_the_syscalls(repos):
+@pytest.mark.parametrize(
+    ("name", "template"), [("probelink", PROBE), ("probevendor", SDK_PROBE)],
+)
+def test_a_real_sdk_probe_links_with_no_warning_and_binds_the_syscalls(
+    repos, name, template,
+):
     sdk = real_sdk()
-    root = probe_library(repos, "probelink")
+    assert SDK_PROBE.count("VENDOR_SOURCES") == 1
+    assert "LIBRARIES" not in SDK_PROBE
+    root, _ = product(
+        repos["base"] / name, repos["infra"], name,
+        {"template": template, "version": "1.0.0"},
+    )
+    source = "int main() { return 0; }\n"
+    if "LIBRARIES" in template:
+        # The probe compiles only with the usage requirements of its library.
+        source = (
+            "#ifndef PROBE_LIBRARY\n#error the library is not linked\n#endif\n"
+            + source
+        )
+    (root / "probe.cpp").write_text(source)
     done = configure(root, "-GNinja", f"-DPICO_SDK_PATH={sdk}")
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
-    assert "probe=PROBELINK_ENABLE_FIRMWARE_PROBE=ON" in done.stdout
-    built = run("cmake", "--build", root / "build", "--target", "probelink_probe",
+    assert f"probe={name.upper()}_ENABLE_FIRMWARE_PROBE=ON" in done.stdout
+    built = run("cmake", "--build", root / "build", "--target", f"{name}_probe",
                 cwd=root, check=False)
     log = built.stdout + built.stderr
     assert built.returncode == 0, log[-3000:]
     assert "warning" not in log.lower(), log
     commands = run(
-        "ninja", "-t", "commands", "probelink_probe", cwd=root / "build",
+        "ninja", "-t", "commands", f"{name}_probe", cwd=root / "build",
     ).stdout
     for flag in ("-fno-exceptions", "-fno-rtti", "--specs=nosys.specs"):
         assert flag in commands, flag
     assert commands.count("--defsym=") == len(SYSCALLS)
-    elf = root / "build/probelink_probe.elf"
+    elf = root / f"build/{name}_probe.elf"
     assert elf.is_file()
     names = run("arm-none-eabi-nm", "--defined-only", elf, cwd=root).stdout
     defined = {line.split()[-1] for line in names.splitlines() if line.split()}
-    assert "pico_family_probe_unsupported" in defined
+    assert "house_cxx_probe_unsupported" in defined
     assert set(SYSCALLS) <= defined
     assert {"_sbrk", "_exit"} <= defined
+
+
+def examples_library(repos, name, template=EXAMPLES):
+    """Return a product that declares the examples option, and its commit."""
+    root = repos["base"] / name
+    if root.exists():
+        return root, git(root, "rev-parse", "HEAD")
+    return product(root, repos["infra"], name, {"template": template})
+
+
+def examples(done, name):
+    text = done.stdout + done.stderr
+    assert done.returncode == 0, text
+    return re.search(rf"{name} examples=(\S+)", done.stdout)[1]
+
+
+@pytest.mark.parametrize(
+    ("firmware", "arguments", "expected"),
+    [
+        (False, (), "OFF"),
+        (True, (), "ON"),
+        (True, ("-DEXAMPLED_ENABLE_EXAMPLES=OFF",), "OFF"),
+    ],
+)
+def test_examples_default_on_only_for_a_firmware_build(
+    repos, firmware, arguments, expected,
+):
+    root, _ = examples_library(repos, "exampled")
+    if firmware:
+        arguments = (f"-DPICO_SDK_PATH={repos['sdk']}", *arguments)
+    done = configure(root, *arguments)
+    assert examples(done, "exampled") == expected
+    assert "needs a firmware build" not in done.stdout
+
+
+def test_a_host_build_reads_examples_off_whatever_the_cache_holds(repos):
+    root, _ = examples_library(repos, "exampled")
+    note = "EXAMPLED_ENABLE_EXAMPLES needs a firmware build"
+    done = configure(root, "-DEXAMPLED_ENABLE_EXAMPLES=ON")
+    assert examples(done, "exampled") == "OFF"
+    assert note in done.stdout
+    # A second configure of the same tree finds ON in the cache.
+    again = run("cmake", "-S", root, "-B", root / "build", cwd=root, check=False)
+    assert examples(again, "exampled") == "OFF"
+    assert note in again.stdout
+    assert "EXAMPLED_ENABLE_EXAMPLES:BOOL=ON" in (
+        (root / "build/CMakeCache.txt").read_text()
+    )
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [((), "OFF"), (("-DEXAMPLED_ENABLE_EXAMPLES=ON",), "ON")],
+)
+def test_a_dependencys_examples_stay_off_unless_its_option_is_set(
+    repos, arguments, expected,
+):
+    library, head = examples_library(repos, "exampled")
+    root = application(repos, "app-examples", lib1=(library, head))
+    done = configure(root, f"-DPICO_SDK_PATH={repos['sdk']}", *arguments)
+    assert examples(done, "exampled") == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "old", "new", "message"),
+    [
+        (
+            "exextra", "option(EXEXTRA)", "option(EXEXTRA EXTRA)",
+            (
+                "pico_family_declare_examples_option(EXEXTRA): unrecognised "
+                "arguments 'EXTRA'"
+            ),
+        ),
+        (
+            "exearly", "pico_family_bootstrap(EXEARLY)",
+            (
+                "pico_family_declare_examples_option(EXEARLY)\n"
+                "pico_family_bootstrap(EXEARLY)"
+            ),
+            (
+                "pico_family_declare_examples_option(EXEARLY): call "
+                "pico_family_bootstrap(EXEARLY) first"
+            ),
+        ),
+        (
+            "exbefore", "project(",
+            "pico_family_declare_examples_option(EXBEFORE)\nproject(",
+            (
+                "pico_family_declare_examples_option(EXBEFORE): call it after "
+                "project(), in the same CMakeLists.txt"
+            ),
+        ),
+    ],
+)
+def test_the_examples_option_refuses_a_bad_call(repos, name, old, new, message):
+    prefix = name.upper()
+    template = EXAMPLES.replace("{prefix}", prefix).replace("{{prefix}}", prefix)
+    assert old in template
+    root, _ = examples_library(repos, name, template.replace(old, new))
+    done = configure(root)
+    text = " ".join((done.stdout + done.stderr).split())
+    assert done.returncode != 0, text
+    assert message in text
+
+
+@pytest.mark.parametrize("place", ["dependency", "subdirectory"])
+def test_the_examples_option_refuses_another_projects_directory(repos, place):
+    # PROJECT_IS_TOP_LEVEL is the parent's or the root's there, not the caller's.
+    name = f"ex{place}"
+    call = "pico_family_declare_examples_option({prefix})\n"
+    template = EXAMPLES.replace(call, "")
+    if place == "dependency":
+        library = examples_library(
+            repos, name, template.replace("project(", call + "project("),
+        )
+        root = application(repos, "app-exdependency", lib1=library)
+    else:
+        root, _ = examples_library(repos, name, template + "add_subdirectory(sub)\n")
+        (root / "sub").mkdir()
+        (root / "sub/CMakeLists.txt").write_text(call.format(prefix=name.upper()))
+    done = configure(root, f"-DPICO_SDK_PATH={repos['sdk']}")
+    text = " ".join((done.stdout + done.stderr).split())
+    assert done.returncode != 0, text
+    assert "call it after project(), in the same CMakeLists.txt" in text
 
 
 def device_test_library(repos, name, template=DEVICE_TEST):
@@ -796,6 +972,28 @@ def test_a_real_sdk_device_test_marks_a_dirty_source(repos):
         "ninja", "-t", "commands", "devdirty_device_tests", cwd=root / "build",
     ).stdout
     assert "PICO_FAMILY_DEVICE_TEST_DIRTY=1" in commands
+
+
+@pytest.mark.real_sdk
+def test_the_tidy_includes_are_those_of_a_real_pico2_w_builds_multilib(repos):
+    sdk = real_sdk()
+    root = device_test_library(repos, "devmultilib")
+    done = configure(root, "-GNinja", f"-DPICO_SDK_PATH={sdk}", "-DPICO_BOARD=pico2_w")
+    assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
+    commands = run(
+        "ninja", "-t", "commands", "devmultilib_device_tests", cwd=root / "build",
+    ).stdout.splitlines()
+    [command] = [line for line in commands if line.endswith("/device.cpp")]
+    flags = [word for word in command.split() if word.startswith("-m")]
+    assert "-mfloat-abi=softfp" in flags, flags
+    said = run(
+        profiles.COMPILER, "-std=c++20", *flags, "-x", "c++", "-E", "-v",
+        os.devnull, cwd=root,
+    ).stderr
+    real = profiles.SEARCH_LIST.search(said)[1].split()
+    assert profiles.system_includes("pico2_w") == [
+        f"--extra-arg=-isystem{directory}" for directory in real
+    ]
 
 
 @pytest.mark.parametrize(

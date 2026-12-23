@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
-// padcheck rejects a command it cannot carry out in full (BR-1).
+// padcheck rejects a command it cannot carry out in full (AR-14).
 // _GLIBCXX_ASSERTIONS makes an out-of-bounds subscript abort in every build.
 
 #include "line_protocol.hpp"
-
-#include <gtest/gtest.h>
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
+
+#include <gtest/gtest.h>
 
 namespace {
 

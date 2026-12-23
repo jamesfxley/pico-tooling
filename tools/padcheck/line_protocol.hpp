@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // padcheck's parser reads an external byte stream without hardware (AR-14).
-// The same header compiles for host tests and the image (BR-1).
+// The same header compiles for host tests and the image.
 #pragma once
 
 #include <array>
@@ -33,7 +33,7 @@ inline constexpr std::size_t LINE_CAP = 96;
     return true;
 }
 
-// The next pin can be valid, absent or invalid (BR-1). An invalid field
+// The next pin can be valid, absent or invalid. An invalid field
 // cannot be treated as the end of the list.
 enum class PinField : std::uint8_t { NONE, TAKEN, INVALID };
 
@@ -78,7 +78,7 @@ struct PinList {
 
 enum class ListField : std::uint8_t { TAKEN, EMPTY, INVALID, TOO_MANY };
 
-// All remaining fields are read as pins before any is acted on (BR-1).
+// All remaining fields are read as pins before any is acted on.
 // Acting before validation could drive pins in an invalid command.
 [[nodiscard]] inline ListField take_pin_list(std::string_view& text,
                                              PinList& list) {
@@ -103,7 +103,7 @@ enum class ListField : std::uint8_t { TAKEN, EMPTY, INVALID, TOO_MANY };
 
 enum class PairField : std::uint8_t { TAKEN, MISSING, INVALID, TRAILING, SAME };
 
-// The command takes two different pins and no trailing fields (BR-1).
+// The command takes two different pins and no trailing fields.
 // A pin driving itself, or carrying SDA and SCL, yields no useful measurement.
 [[nodiscard]] inline PairField take_pin_pair(std::string_view& text,
                                              std::uint32_t& first,
@@ -122,9 +122,9 @@ enum class PairField : std::uint8_t { TAKEN, MISSING, INVALID, TRAILING, SAME };
     return first == second ? PairField::SAME : PairField::TAKEN;
 }
 
-/// This accumulates a line and reports whether it is complete or overlong
-/// (BR-1). An overlong line is discarded through its newline so its tail cannot
-/// become a command.
+/// This accumulates a line and reports whether it is complete or overlong. An
+/// overlong line is discarded through its newline so its tail cannot become a
+/// command.
 class LineBuffer {
    public:
     /// A character leaves an incomplete, complete or overlong line.

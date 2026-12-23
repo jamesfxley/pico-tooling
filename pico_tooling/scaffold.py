@@ -20,6 +20,13 @@ ROLE = re.compile(
     r"dependency\s+graph,\s+profiles\s+and\s+target-specific\s+behaviou?r\.",
 )
 
+# The names House's C++ template gives its package and its option prefix.
+SAMPLE = re.compile(r"\bsample(?=\b|_)")
+SAMPLE_PREFIX = re.compile(r"\bSAMPLE(?=\b|_)")
+SAMPLE_IN_DOCUMENTS = re.compile(r"\bsample(?=/|::|\.hpp)")
+# The template's version test suite, in the test and in the specification.
+SAMPLE_SUITE = re.compile(r"(?<=TEST\()Sample(?=,)|\bSample(?=\.[A-Z])")
+
 # The scaffold commit covers the repository's sources, docs and configuration.
 SUBJECT = "tooling: scaffold the library from the pico family template"
 
@@ -37,6 +44,46 @@ def run(*args, cwd):
     return done.stdout
 
 
+def refuse_a_template_name(infra, identifier):
+    """Refuse a name whose files would replace others of the C++ template."""
+    template = infra / "house/templates/family/cxx"
+    paths = {path.relative_to(template).as_posix() for path in template.rglob("*.?pp")}
+    if any(SAMPLE.sub(identifier, path) in paths - {path} for path in paths):
+        raise InputError(f"name {identifier} is a file of the C++ template")
+
+
+def name_the_sample(destination, identifier, prefix):
+    """Give the C++ template's sample package the library's name (AR-7).
+
+    Sources and CMake files take the name throughout, in contents and in paths.
+    Documents take it only where they name a header, a target or the version
+    test.
+    """
+    suite = "".join(part.capitalize() for part in identifier.split("_"))
+    code = [
+        path for path in sorted(destination.rglob("*"))
+        if path.is_file()
+        and path.relative_to(destination).parts[0] != "infra"
+        and (path.name == "CMakeLists.txt" or path.suffix in {".cpp", ".hpp"})
+    ]
+    documents = sorted((destination / "docs").glob("*.md"))
+    for path in code:
+        text = SAMPLE.sub(identifier, path.read_text(encoding="utf-8"))
+        text = SAMPLE_SUITE.sub(suite, SAMPLE_PREFIX.sub(prefix, text))
+        path.write_text(text, encoding="utf-8", newline="\n")
+        relative = path.relative_to(destination).as_posix()
+        target = destination / SAMPLE.sub(identifier, relative)
+        if target != path:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            path.rename(target)
+            if not any(path.parent.iterdir()):
+                path.parent.rmdir()
+    for path in documents:
+        text = SAMPLE_IN_DOCUMENTS.sub(identifier, path.read_text(encoding="utf-8"))
+        text = SAMPLE_SUITE.sub(suite, text)
+        path.write_text(text, encoding="utf-8", newline="\n")
+
+
 def scaffold(destination, name, infra_repository, languages):
     """Create a committed library at destination pinned to this checkout."""
     if not NAME.fullmatch(name):
@@ -48,6 +95,8 @@ def scaffold(destination, name, infra_repository, languages):
     languages = languages or ["cxx"]
     infra = Path(__file__).resolve().parents[1]
     destination = Path(destination).absolute()
+    if "cxx" in languages:
+        refuse_a_template_name(infra, identifier)
     command = [
         sys.executable, infra / "dev.py", "init", destination, "--kind", "family",
         "--platform-source", infra, "--pin-path", "infra",
@@ -65,9 +114,10 @@ def scaffold(destination, name, infra_repository, languages):
         encoding="utf-8", newline="\n",
     )
     if "cxx" in languages:
+        # Before the family's calls, which already carry the library's name.
+        name_the_sample(destination, identifier, prefix)
         cmake = destination / "CMakeLists.txt"
-        text = cmake.read_text(encoding="utf-8").replace("VERSION 3.24", "VERSION 3.26")
-        text = text.replace(
+        text = cmake.read_text(encoding="utf-8").replace(
             "project(",
             "include(cmake/pico_family_bootstrap.cmake)\n"
             f"pico_family_bootstrap({prefix})\nproject(",
@@ -78,13 +128,6 @@ def scaffold(destination, name, infra_repository, languages):
             f"house_cxx_common_settings(OFF)\nhouse_cxx_enable_sanitizers({prefix})",
         )
         cmake.write_text(text, encoding="utf-8", newline="\n")
-        for path in destination.rglob("CMakeLists.txt"):
-            if (destination / "infra") in path.parents:
-                continue
-            text = re.sub(
-                r"\bsample(?=\b|_)", identifier, path.read_text(encoding="utf-8"),
-            )
-            path.write_text(text, encoding="utf-8", newline="\n")
     readme = destination / "README.md"
     text = readme.read_text(encoding="utf-8")
     readme.write_text(
@@ -102,6 +145,10 @@ def scaffold(destination, name, infra_repository, languages):
         )
     agents.write_text(text, encoding="utf-8", newline="\n")
     sync(destination)
+    if "cxx" in languages:
+        # A longer name than the template's can move a line past the limit.
+        run("git", "add", "--all", cwd=destination)
+        run(sys.executable, "dev.py", "format", cwd=destination)
     # Init rendered the workflow before the CMake edits added the sanitizer call.
     run(sys.executable, "dev.py", "sync", cwd=destination)
     run("git", "add", "--all", cwd=destination)

@@ -98,7 +98,7 @@ inline void separate(bool& more) {
 }
 
 /// This accepts requirement IDs matching [A-Z][A-Z0-9]*-[0-9]+.
-inline bool is_requirement(std::string_view text) {
+inline bool is_id(std::string_view text) {
     const auto upper = [](char ch) { return ch >= 'A' && ch <= 'Z'; };
     const auto digit = [](char ch) { return ch >= '0' && ch <= '9'; };
     const std::size_t hyphen = text.rfind('-');
@@ -110,6 +110,26 @@ inline bool is_requirement(std::string_view text) {
     return !number.empty() && std::ranges::all_of(number, digit) &&
            std::ranges::all_of(text.substr(0, hyphen),
                                [&](char ch) { return upper(ch) || digit(ch); });
+}
+
+/// This accepts package names matching [a-z][a-z0-9_-]*.
+inline bool is_package(std::string_view text) {
+    const auto lower = [](char ch) { return ch >= 'a' && ch <= 'z'; };
+    const auto rest = [&](char ch) {
+        return lower(ch) || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-';
+    };
+    return !text.empty() && lower(text.front()) &&
+           std::ranges::all_of(text, rest);
+}
+
+/// This accepts an ID, or <package>:<ID> for a requirement that another package
+/// owns (EN-02.8).
+inline bool is_requirement(std::string_view text) {
+    const std::size_t colon = text.find(':');
+    if (colon == std::string_view::npos) {
+        return is_id(text);
+    }
+    return is_package(text.substr(0, colon)) && is_id(text.substr(colon + 1));
 }
 
 }  // namespace detail

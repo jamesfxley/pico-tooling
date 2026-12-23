@@ -22,7 +22,7 @@
       - {"uses": "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8", "with": {"fetch-depth": 0, "submodules": "recursive", "persist-credentials": false}}
       - {"name": "Resolve tool packages", "id": "apt", "run": "digest=$(python3 dev.py toolchain packages --hash --profile tests --group standards)\nweek=$(date -u +%G-W%V)\nkey=\"\"\nif [ -n \"$digest\" ]; then key=\"apt-ubuntu-26.04-$week-$digest\"; fi\necho \"key=$key\" >> \"$GITHUB_OUTPUT\""}
       - {"name": "Restore apt packages", "id": "apt-cache", "if": "${{ steps.apt.outputs.key != '' }}", "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
-      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --profile tests --group standards"}
+      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --profile tests --group standards", "timeout-minutes": 20}
       - {"name": "Save apt packages", "if": "${{ steps.apt.outputs.key != '' && steps.apt-cache.outputs.cache-hit != 'true' }}", "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
       - {"name": "Check standards", "run": "python3 dev.py check --ci --group standards"}
       - {"name": "Test owned Python", "run": "python3 dev.py toolchain run pytest -W error"}
@@ -36,7 +36,7 @@
       - {"uses": "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8", "with": {"fetch-depth": 0, "submodules": "recursive", "persist-credentials": false}}
       - {"name": "Resolve tool packages", "id": "apt", "run": "digest=$(python3 dev.py toolchain packages --hash --group format)\nweek=$(date -u +%G-W%V)\nkey=\"\"\nif [ -n \"$digest\" ]; then key=\"apt-ubuntu-26.04-$week-$digest\"; fi\necho \"key=$key\" >> \"$GITHUB_OUTPUT\""}
       - {"name": "Restore apt packages", "id": "apt-cache", "if": "${{ steps.apt.outputs.key != '' }}", "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
-      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --group format"}
+      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --group format", "timeout-minutes": 20}
       - {"name": "Save apt packages", "if": "${{ steps.apt.outputs.key != '' && steps.apt-cache.outputs.cache-hit != 'true' }}", "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
       - {"name": "Check format", "run": "python3 dev.py check --ci --group format"}
   "check_lint":
@@ -48,7 +48,7 @@
       - {"uses": "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8", "with": {"fetch-depth": 0, "submodules": "recursive", "persist-credentials": false}}
       - {"name": "Resolve tool packages", "id": "apt", "run": "digest=$(python3 dev.py toolchain packages --hash)\nweek=$(date -u +%G-W%V)\nkey=\"\"\nif [ -n \"$digest\" ]; then key=\"apt-ubuntu-26.04-$week-$digest\"; fi\necho \"key=$key\" >> \"$GITHUB_OUTPUT\""}
       - {"name": "Restore apt packages", "id": "apt-cache", "if": "${{ steps.apt.outputs.key != '' }}", "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
-      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt"}
+      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt", "timeout-minutes": 20}
       - {"name": "Save apt packages", "if": "${{ steps.apt.outputs.key != '' && steps.apt-cache.outputs.cache-hit != 'true' }}", "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
       - {"name": "Resolve clang-tidy cache key", "id": "tidy", "if": "${{ github.event_name == 'push' || github.event_name == 'pull_request' }}", "run": "week=$(date -u +%G-W%V)\necho \"prefix=house-tidy-ubuntu-26.04-$week-lint-${{ strategy.job-index || 0 }}-\" >> \"$GITHUB_OUTPUT\"\necho \"key=house-tidy-ubuntu-26.04-$week-lint-${{ strategy.job-index || 0 }}-${{ github.sha }}\" >> \"$GITHUB_OUTPUT\""}
       - {"name": "Restore clang-tidy results", "id": "tidy-cache", "if": "${{ steps.tidy.outputs.key != '' }}", "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-tidy", "key": "${{ steps.tidy.outputs.key }}", "restore-keys": "${{ steps.tidy.outputs.prefix }}"}}
@@ -67,7 +67,7 @@
       - {"uses": "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8", "with": {"fetch-depth": 0, "submodules": "recursive", "persist-credentials": false}}
       - {"name": "Resolve tool packages", "id": "apt", "run": "digest=$(python3 dev.py toolchain packages --hash --group build)\nweek=$(date -u +%G-W%V)\nkey=\"\"\nif [ -n \"$digest\" ]; then key=\"apt-ubuntu-26.04-$week-$digest\"; fi\necho \"key=$key\" >> \"$GITHUB_OUTPUT\""}
       - {"name": "Restore apt packages", "id": "apt-cache", "if": "${{ steps.apt.outputs.key != '' }}", "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
-      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --group build"}
+      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --group build", "timeout-minutes": 20}
       - {"name": "Save apt packages", "if": "${{ steps.apt.outputs.key != '' && steps.apt-cache.outputs.cache-hit != 'true' }}", "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
       - {"name": "Check build", "run": "python3 dev.py check --ci --group build"}
     "env":
@@ -82,7 +82,7 @@
       - {"uses": "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8", "with": {"fetch-depth": 0, "submodules": "recursive", "persist-credentials": false}}
       - {"name": "Resolve tool packages", "id": "apt", "run": "digest=$(python3 dev.py toolchain packages --hash --group consumer)\nweek=$(date -u +%G-W%V)\nkey=\"\"\nif [ -n \"$digest\" ]; then key=\"apt-ubuntu-26.04-$week-$digest\"; fi\necho \"key=$key\" >> \"$GITHUB_OUTPUT\""}
       - {"name": "Restore apt packages", "id": "apt-cache", "if": "${{ steps.apt.outputs.key != '' }}", "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
-      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --group consumer"}
+      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --group consumer", "timeout-minutes": 20}
       - {"name": "Save apt packages", "if": "${{ steps.apt.outputs.key != '' && steps.apt-cache.outputs.cache-hit != 'true' }}", "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
       - {"name": "Check consumer", "run": "python3 dev.py check --ci --group consumer"}
   "check_docs":
@@ -95,7 +95,7 @@
       - {"uses": "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8", "with": {"fetch-depth": 0, "submodules": "recursive", "persist-credentials": false}}
       - {"name": "Resolve tool packages", "id": "apt", "run": "digest=$(python3 dev.py toolchain packages --hash --group docs)\nweek=$(date -u +%G-W%V)\nkey=\"\"\nif [ -n \"$digest\" ]; then key=\"apt-ubuntu-26.04-$week-$digest\"; fi\necho \"key=$key\" >> \"$GITHUB_OUTPUT\""}
       - {"name": "Restore apt packages", "id": "apt-cache", "if": "${{ steps.apt.outputs.key != '' }}", "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
-      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --group docs"}
+      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --group docs", "timeout-minutes": 20}
       - {"name": "Save apt packages", "if": "${{ steps.apt.outputs.key != '' && steps.apt-cache.outputs.cache-hit != 'true' }}", "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
       - {"name": "Check docs", "run": "python3 dev.py check --ci --group docs"}
   "check_online":
@@ -108,7 +108,7 @@
       - {"uses": "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8", "with": {"fetch-depth": 0, "submodules": "recursive", "persist-credentials": false}}
       - {"name": "Resolve tool packages", "id": "apt", "run": "digest=$(python3 dev.py toolchain packages --hash --profile online --group online)\nweek=$(date -u +%G-W%V)\nkey=\"\"\nif [ -n \"$digest\" ]; then key=\"apt-ubuntu-26.04-$week-$digest\"; fi\necho \"key=$key\" >> \"$GITHUB_OUTPUT\""}
       - {"name": "Restore apt packages", "id": "apt-cache", "if": "${{ steps.apt.outputs.key != '' }}", "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
-      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --profile online --group online"}
+      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt --profile online --group online", "timeout-minutes": 20}
       - {"name": "Save apt packages", "if": "${{ steps.apt.outputs.key != '' && steps.apt-cache.outputs.cache-hit != 'true' }}", "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
       - {"name": "Check online", "run": "python3 dev.py check --ci --group online"}
     "permissions":

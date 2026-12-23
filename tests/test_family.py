@@ -6,10 +6,12 @@ import re
 import sys
 import tomllib
 
+import pytest
+
 from pico_tooling import __version__
 from pico_tooling.profiles import DEFAULT_BOARD
 from pico_tooling.render import version
-from tests.conftest import dev, family, run, scaffold
+from tests.conftest import dev, family, git, run, scaffold
 
 
 def test_real_family_layers_work_without_adapters(tmp_path, infra_source):
@@ -137,6 +139,38 @@ def test_family_container_user_survives_repository_job_overrides(library):
     assert data["jobs"]["check_lint"]["container"]["options"] == (
         "--security-opt seccomp=unconfined --user 0"
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "binary"),
+    [("image.uf2", True), ("image.elf", True), ("image.elf.map", False),
+     ("image.bin", True), ("image.hex", True), ("image.dis", False),
+     (".pico-device-proxy.json", False)],
+)
+def test_a_library_ignores_firmware_images_and_keeps_them_binary(
+    library, name, binary,
+):
+    # The family's overlays add the image files to House's Git files (AR-2).
+    ignored = run("git", "check-ignore", "--quiet", name, cwd=library, check=False)
+    assert ignored.returncode == 0, name
+    attribute = git(library, "check-attr", "binary", "--", name)
+    assert attribute.endswith(": set") == binary, attribute
+
+
+def test_the_family_syncs_the_git_files(library):
+    # synced-files covers the Git files of a library only when they are listed.
+    files = tomllib.loads((library / "infra/family.toml").read_text())["sync"]["files"]
+    assert {".gitattributes", ".gitignore"} <= set(files)
+    (library / ".gitignore").write_text("build/\n")
+    checked = dev(library, "gate", "synced-files")
+    assert checked.returncode == 1, checked.stdout
+    assert ".gitignore" in checked.stdout
+
+
+def test_the_online_job_runs_weekly(library):
+    # No row names the group, so House's weekly default applies (AR-2).
+    online = workflow_model(library)["jobs"]["check_online"]
+    assert "github.event_name == 'schedule'" in online["if"]
 
 
 def test_family_sanitizer_jobs_run_without_a_seccomp_filter(library):

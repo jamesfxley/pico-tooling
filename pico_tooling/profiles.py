@@ -14,12 +14,18 @@ from types import SimpleNamespace
 
 DEFAULT_BOARD = "pico2_w"
 COMPILER = "arm-none-eabi-g++"
-# The compiler flags the Pico SDK 2.3.0 gives each listed board's platform:
-# rp2040 uses cmake/preload/toolchains/pico_arm_cortex_m0plus_gcc.cmake line 5,
-# rp2350 uses pico_arm_cortex_m33_gcc.cmake line 4. clang-tidy needs the system
-# include directories of the multilib those flags select.
+# The compiler flags the Pico SDK 2.3.0 gives each listed board's platform that
+# select a multilib, whose system include directories clang-tidy needs. Paths
+# are under the SDK's cmake/preload/toolchains/. rp2040: -mcpu and -mthumb from
+# pico_arm_cortex_m0plus_gcc.cmake line 5. rp2350: -mcpu, -mthumb and -march
+# from pico_arm_cortex_m33_gcc.cmake line 4, and -mfloat-abi from
+# util/pico_arm_gcc_common.cmake line 11, the branch taken unless
+# PICO_HARD_FLOAT_ABI is set.
 RP2040_FLAGS = ("-mcpu=cortex-m0plus", "-mthumb")
-RP2350_ARM_FLAGS = ("-mcpu=cortex-m33", "-mthumb", "-march=armv8-m.main+fp+dsp")
+RP2350_ARM_FLAGS = (
+    "-mcpu=cortex-m33", "-mthumb", "-march=armv8-m.main+fp+dsp",
+    "-mfloat-abi=softfp",
+)
 BOARD_FLAGS = {
     "pico": RP2040_FLAGS,
     "pico_w": RP2040_FLAGS,
