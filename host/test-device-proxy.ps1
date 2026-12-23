@@ -76,12 +76,12 @@ Test-SlowRequestLog
 
 function Test-UncPaths {
     . (Get-ProxyFunction "Test-WorkspacePath")
-    $unc = '\\wsl.localhost\pico-dev\home\fixture\repo'
+    $unc = '\\wsl.localhost\dev\home\fixture\repo'
     $expected = $unc + '\build\image.uf2'
     function Test-Path { param($LiteralPath, $PathType) return $LiteralPath -ceq $expected }
     function Get-Item { param($LiteralPath, [switch] $Force) return [pscustomobject]@{ Attributes = 0; Parent = $null } }
     if ((Test-WorkspacePath $unc 'build/image.uf2') -cne $expected) { throw "UNC workspace file was refused" }
-    foreach ($relative in @('../repo-sibling/image.uf2', '\\wsl.localhost\pico-dev\home\fixture\repo-sibling\image.uf2', 'C:\outside.uf2')) {
+    foreach ($relative in @('../repo-sibling/image.uf2', '\\wsl.localhost\dev\home\fixture\repo-sibling\image.uf2', 'C:\outside.uf2')) {
         if ($null -ne (Test-WorkspacePath $unc $relative)) { throw "Traversal/sibling/rooted path was accepted: $relative" }
     }
 }

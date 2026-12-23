@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Start the installed proxy before opening the dev container (AR-15).
 param(
-    [string] $Distro = "pico-dev",
+    [string] $Distro = "dev",
     [string] $ConfigDirectory = (Join-Path $env:APPDATA "pico")
 )
 $ErrorActionPreference = "Stop"
@@ -27,8 +27,8 @@ function Test-ProxyFirewall($Rule, [int] $ProxyPort) {
         [string] $types.InterfaceType -eq "Any")
 }
 
-if ([string]::IsNullOrWhiteSpace($Distro) -or $Distro.Contains('"')) { Stop-Run "name a WSL distro, normally pico-dev" }
-if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { Stop-Run "wsl.exe is missing; set up pico-dev first" }
+if ([string]::IsNullOrWhiteSpace($Distro) -or $Distro.Contains('"')) { Stop-Run "name a WSL distro, normally the default, dev" }
+if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { Stop-Run "wsl.exe is missing; install WSL, then run setup-dev-distro.ps1" }
 if (-not (Test-Path -LiteralPath $Installed -PathType Leaf)) { Stop-Run "run setup-device-proxy.ps1 first; $Installed is missing" }
 try {
     $config = Get-Content -Raw -LiteralPath (Join-Path $ConfigDirectory "device-proxy.json") | ConvertFrom-Json

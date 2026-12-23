@@ -30,7 +30,7 @@ PowerShell 5.1 window, run the family's distro setup:
 & <family>\host\setup-dev-distro.ps1
 ```
 
-It creates `pico-dev` under the current user's LOCALAPPDATA directory from
+It creates `dev` under the current user's LOCALAPPDATA directory from
 Canonical's pinned Ubuntu 26.04.1 amd64 WSL image, verifies its SHA-256 before
 installation, and installs Docker Engine 29.8.2. It needs network access to
 Canonical and the Ubuntu/Docker apt repositories. `-Image <path>` uses an
@@ -54,8 +54,8 @@ removal](../docs/usage-guide.md#distro-removal) and preserve anything needed
 before doing so.
 
 Use an ordinary Windows VS Code window. Enable Dev Containers' `executeInWSL`
-and set `executeInWSLDistro` to `pico-dev`. Open the workspace by its Windows
-UNC path, for example `\\wsl.localhost\pico-dev\home\<user>\<folder>`, then
+and set `executeInWSLDistro` to `dev`. Open the workspace by its Windows
+UNC path, for example `\\wsl.localhost\dev\home\<user>\<folder>`, then
 reopen in its container. The WSL extension's installer requires the Windows
 drive mount and is not the entry point for this configuration. Decline VS
 Code's offer to reopen the folder in WSL, and do not use a recent entry or
@@ -65,7 +65,7 @@ In Windows PowerShell 5.1, run the pinned family's setup script with exactly
 the same workspace path:
 
 ```powershell
-& <family>\host\setup-device-proxy.ps1 -Workspace '\\wsl.localhost\pico-dev\home\<user>\<folder>'
+& <family>\host\setup-device-proxy.ps1 -Workspace '\\wsl.localhost\dev\home\<user>\<folder>'
 ```
 
 Setup copies the proxy and `start-device-proxy.ps1` launcher into the current
@@ -123,7 +123,7 @@ optional comments. A malformed allow-list authorizes nothing.
 Run the installed launcher from Windows PowerShell:
 
 ```powershell
-& (Join-Path $env:APPDATA 'pico/start-device-proxy.ps1') -Distro pico-dev
+& (Join-Path $env:APPDATA 'pico/start-device-proxy.ps1') -Distro dev
 ```
 
 It reads the distro's default gateway, verifies that it is Windows' IPv4
